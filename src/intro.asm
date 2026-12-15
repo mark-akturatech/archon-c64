@@ -7,11 +7,11 @@
 // A82C
 // Here we initialize and configure the intro screen and then scroll through each intro state. Intro states run in
 // the background on a raster interrupt. State changes are progressed by special commands in the music pattern data.
-// A state is a related group of actions - such as scrolling the Freefall and Archon logos in to view or displaying
+// A state is a related group of actions - such as scrolling the Freefall and Archon logos into view or displaying
 // the author list or animating the Archon logo bounce movement.
 // The intro ends when the RUN/STOP, Q, F3, F5 or F7 key is pressed.
 // RUN/STOP will jump to the board walk animation. F7 will start the game immediately with default options (two player,
-// light first). F3 and F5 will toggle the approporiate selection and jump directly to the options page.
+// light first). F3 and F5 will toggle the appropriate selection and jump directly to the options page.
 entry:
     jsr common.clear_sprites
     jsr private.import_sprites
@@ -49,7 +49,7 @@ entry:
     sta ptr__substate_fn
     lda #>private.state__scroll_logos
     sta ptr__substate_fn+1
-    // Busy wait for break key. Interrupts will play the music and animations and progress through each into state
+    // Busy wait for break key. Interrupts will play the music and animations and progress through each intro state
     // while we wait.
     // This routine will also jump directly to the game state on F7 and to the options selection state on F3, F5
     // or Q key.
@@ -69,7 +69,7 @@ entry:
         jmp common.complete_interrupt
     !next:
         // The flag will be set to TRUE when the intro is over. This will then cause the interrupt handler to
-        // stop playing into interrupts after the current interrupt is completed.
+        // stop playing intro interrupts after the current interrupt is completed.
         lda common.flag__is_complete
         sta common.flag__cancel_interrupt_state
         jsr common.play_music
@@ -78,7 +78,7 @@ entry:
         jmp (ptr__substate_fn)
 
     // A98F
-    // Imports the logos and chase scene icon sprites in to the graphics area.
+    // Imports the logos and chase scene icon sprites into the graphics area.
     import_sprites:
         // Copy in icon frames for the chase scene.
         lda #FLAG_ENABLE
@@ -93,8 +93,8 @@ entry:
         //
         // Add 4 sprite frames for each chase icon. The chase icons are 2 sets of icons at that chase each other off
         // the screen at the end of the introduction.
-        .const NUMBER_CHASE_ICONS = 4
-        ldx #(NUMBER_CHASE_ICONS-1) // 0 offset
+        .const NUM_CHASE_ICONS = 4
+        ldx #(NUM_CHASE_ICONS-1) // 0 offset
     !icon_loop:
         ldy data__icon_list,x // Get offset of icons that will be chasing each other
         sty common.param__icon_type_list
@@ -125,14 +125,14 @@ entry:
         dex
         bpl !icon_loop-
         //
-        // Add Archon and Avatar logo sprites.
+        // Add Archon and Freefall logo sprites.
         lda common.ptr__sprite_00_mem
         sta FREEZP+2
         lda common.ptr__sprite_00_mem+1
         sta FREEZP+3
-        lda #<resources.prt__sprites_logo
+        lda #<resources.ptr__sprites_logo
         sta FREEZP
-        lda #>resources.prt__sprites_logo
+        lda #>resources.ptr__sprites_logo
         sta FREEZP+1
         ldy #$00 // Copy 7 sprites ($1C0 bytes - 4 for Archon logo, 3 for Freefall logo)
     !loop: // Copy first 256 bytes
@@ -175,18 +175,18 @@ entry:
         dex
         bpl !loop-
         //
-        // Set the final y-pos of logo sprites when they scroll in to position. Not sure why these are hard coded
+        // Set the final y-pos of logo sprites when they scroll into position. Not sure why these are hard coded
         // when the starting positions weren't.
         lda #$45
         sta data__sprite_final_y_pos_list // Archon logo
         lda #$DA
-        sta data__sprite_final_y_pos_list+1 // Freefal logo
+        sta data__sprite_final_y_pos_list+1 // Freefall logo
         rts
 
     // AACF
     // Writes a text message to the board text area.
     // Requires:
-    // - `param__string_idx`: text message offset (see `txt__string_list` for message order).
+    // - `param__string_idx`: text message offset (see `ptr__txt__intro_list` for message order).
     // Notes:
     // - The string color will be read from the `data__string_color_list`.
     write_text:
@@ -194,13 +194,13 @@ entry:
         // Set color.
         lda data__string_color_list,y
         sta param__curr_string_color
-        // Set memory addres of start of string.
+        // Set memory address of start of string.
         tya
         asl
         tay
-        lda txt__string_list,y
+        lda ptr__txt__intro_list,y
         sta FREEZP
-        lda txt__string_list+1,y
+        lda ptr__txt__intro_list+1,y
         sta FREEZP+1
         // Derive the start row and column from the first 2-bytes in the string data and then display the string.
         ldy #$00
@@ -210,7 +210,7 @@ entry:
     // Derive the screen starting character offset and color memory offset and out put the text to that location.
     // Requires:
     // - FREEZP/FREEZP+1 - Pointer to string data. The string data starts with a column offset and ends with FF.
-    // - `param__string_pos_ctl_flag`: Row control flag:
+    // - `flag__string_pos_ctl`: Row control flag:
     //    $00 - the screen row and column will be read from the first byte and second byte in the string.
     //    $80 - the screen row is supplied using the X register and column is the first byte in the string.
     //    $C0 - the screen column is hard coded to #06 and the screen row is read X register.
@@ -220,7 +220,7 @@ entry:
     // Notes:
     // - Calls `write_screen_chars` to output the characters after the screen location is determined.
     get_text_location:
-        lda param__string_pos_ctl_flag
+        lda flag__string_pos_ctl
         bmi !x_has_row+ // Flag is >= $80
         // Read screen row from string data.
         lda (FREEZP),y
@@ -237,7 +237,7 @@ entry:
         adc common.data__color_mem_offset // Derive color memory address
         sta FORPNT+1 // Color memory pointer
         //
-        bit param__string_pos_ctl_flag
+        bit flag__string_pos_ctl
         bvc !read_col+ // Flag is $C0 (required for Run/Stop message as this message does not contain row/column data)
         lda #$06 // Hard coded screen column offset
         bne !skip+
@@ -276,7 +276,7 @@ entry:
     // - Strings are defined as follows:
     //  - A $80 byte in the string represents a 'next line'.
     //  - A screen row and column offset must follow a $80 command.
-    //  - The string is terminated with a $ff byte.
+    //  - The string is terminated with a $FF byte.
     //  - Spaces are represented as $00.
     write_screen_chars:
         ldy #$00
@@ -309,8 +309,8 @@ entry:
 
     // AA56
     state__scroll_logos:
-        .const NUMBER_LOGOS = 2
-        ldx #(NUMBER_LOGOS-1) // "Archon" and "Freefall" (0 offset)
+        .const NUM_LOGOS = 2
+        ldx #(NUM_LOGOS-1) // "Archon" and "Freefall" (0 offset)
     !loop:
         lda board.data__sprite_curr_y_pos_list+3,x
         cmp data__sprite_final_y_pos_list,x
@@ -348,7 +348,7 @@ entry:
     // AA8B
     state__draw_freefall_logo:
         lda #FLAG_ENABLE
-        sta param__string_pos_ctl_flag
+        sta flag__string_pos_ctl
         // Disable sprites 5 to 7 (Freefall logo). The sprite is replaced with text.
         ldx #$04
         lda #EMPTY_SPRITE_BLOCK
@@ -358,7 +358,7 @@ entry:
         cpx #$08
         bcc !loop-
         // Replace Freefall logo with text.
-        // Here we start with the 8th string index which is the bottom of the freefall logo. We then decrease down
+        // Here we start with the 8th string index which is the bottom of the Freefall logo. We then decrease down
         // to 4. This displays Freefall logo with 3 repeated "ghost" halves above it.
         ldx #$16
         ldy #$08
@@ -374,16 +374,16 @@ entry:
         bcs !loop-
         // Re-enable the position flag and draw the last row of text.
         lda #FLAG_DISABLE
-        sta param__string_pos_ctl_flag
+        sta flag__string_pos_ctl
         jsr write_text
         //
         // Set to pointer next string to display in next state.
         dec param__string_idx
         //
-        // Start scrolling Avatar logo colors.
-        lda #<state__avatar_color_scroll
+        // Start scrolling Archon logo colors.
+        lda #<state__archon_color_scroll
         sta ptr__substate_fn
-        lda #>state__avatar_color_scroll
+        lda #>state__archon_color_scroll
         sta ptr__substate_fn+1
         jmp common.complete_interrupt
 
@@ -397,27 +397,27 @@ entry:
         bpl !loop-
         // Show press run/stop message.
         lda #$C0 // Manual row/column
-        sta param__string_pos_ctl_flag
+        sta flag__string_pos_ctl
         lda #$09
         sta param__string_idx
         ldx #$18
         jsr write_text
-        // Bounce the Avatar logo.
-        lda #<state__avatar_bounce
+        // Bounce the Archon logo.
+        lda #<state__archon_bounce
         sta ptr__substate_fn
-        lda #>state__avatar_bounce
+        lda #>state__archon_bounce
         sta ptr__substate_fn+1
         // Initialize sprite registers used to bounce the logo in the next state.
         lda #$0E
-        sta cnt__sprite_x_moves_remaining
         sta cnt__sprite_y_moves_remaining
+        sta cnt__sprite_x_moves_remaining
         lda #FLAG_ENABLE_FF
-        sta flag__is_sprite_direction_right
+        sta flag__is_sprite_direction_left
         jmp common.complete_interrupt
 
     // AB83
-    // Bounce the Avatar logo in a sawtooth pattern within a defined rectangle on the screen.
-    state__avatar_bounce:
+    // Bounce the Archon logo in a sawtooth pattern within a defined rectangle on the screen.
+    state__archon_bounce:
         lda #$01 // Down
         ldy flag__is_sprite_direction_up
         bpl !next+
@@ -426,12 +426,12 @@ entry:
         sta data__sprite_curr_y_pos
         //
         lda #$01 // Right
-        ldy flag__is_sprite_direction_right
+        ldy flag__is_sprite_direction_left
         bpl !next+
         lda #-($01) // Left
     !next:
         sta data__sprite_curr_x_pos
-        // Move all 3 sprites that make up the Avatar logo.
+        // Move all 4 sprites that make up the Archon logo.
         ldx #$03
         ldy #$06
     !loop:
@@ -462,19 +462,19 @@ entry:
         sta flag__is_sprite_direction_up
     !next:
         dec cnt__sprite_x_moves_remaining
-        bne state__avatar_color_scroll
+        bne state__archon_color_scroll
         lda #$1C
         sta cnt__sprite_x_moves_remaining
-        lda flag__is_sprite_direction_right
+        lda flag__is_sprite_direction_left
         eor #$FF
-        sta flag__is_sprite_direction_right
+        sta flag__is_sprite_direction_left
         // ...
     // ABE2
-    // Scroll the colors on the Avatar logo.
-    // Here we increase the colours ever 8 counts. The Avatar logo is a multi-colour sprite with the sprite split in to
-    // even rows of alternating colors (col1, col2, col1, col2 etc). We set the first color (anded so it is between 1
-    // and 16) and then we set the second color to first color + 1 (also anded so is between one and 16).
-    state__avatar_color_scroll:
+    // Scroll the colors on the Archon logo.
+    // Here we increase the colors every 8 counts. The Archon logo is a multicolor sprite with the sprite split into
+    // even rows of alternating colors (col1, col2, col1, col2 etc). We set the first color (ANDed so it is between 1
+    // and 16) and then we set the second color to first color + 1 (also ANDed so is between one and 16).
+    state__archon_color_scroll:
         inc cnt__sprite_delay
         lda cnt__sprite_delay
         and #$07
@@ -486,10 +486,10 @@ entry:
         clc
         adc #$01
         and #$0F
-        sta SPMC1 // C64 uses a global multi-color registers that are used for all sprites
+        sta SPMC1 // C64 uses a global multicolor registers that are used for all sprites
         adc #$01
         and #$0F
-        // The avatar logo comprises 3 sprites, so set all to the same color.
+        // The Archon logo comprises 4 sprites, so set all to the same color.
         ldy #$03
     !loop:
         sta SP0COL,y
@@ -502,7 +502,7 @@ entry:
     // Show 4 icons chasing each other off the screen.
     state__chase_scene:
         lda flag__are_sprites_initialized
-        bpl !skip+ // Initialise sprites on first run only
+        bpl !skip+ // Initialize sprites on first run only
         jmp animate_icons
     !skip:
         lda #BLACK
@@ -510,7 +510,7 @@ entry:
         lda #FLAG_ENABLE
         sta flag__are_sprites_initialized
         // Configure sprite colors and initial positions.
-        ldx #(NUMBER_CHASE_ICONS-1) // 0 offset
+        ldx #(NUM_CHASE_ICONS-1) // 0 offset
     !loop:
         // The Archon logo is comprised 4 sprites next to each other. Here we take the final Archon logo location (which
         // should be in the middle of the screen) for each of the 4 sprites and replace the sprites with icons. The
@@ -528,7 +528,7 @@ entry:
     // ADC2
     // Animate icons by moving them across the screen and displaying animation frames.
     animate_icons:
-        ldx #(NUMBER_CHASE_ICONS-1) // 0 offset
+        ldx #(NUM_CHASE_ICONS-1) // 0 offset
         // Animate on every other frame.
         lda cnt__sprite_delay
         eor #$FF
@@ -536,7 +536,7 @@ entry:
         bmi !return+
         //
         inc board.cnt__sprite_frame_list // Counter is used to set the animation frame
-        //Move icon sprites.
+        // Move icon sprites.
     !loop:
         txa
         asl
@@ -545,12 +545,12 @@ entry:
         cmp data__icon_sprite_final_x_pos_list,x
         beq !next+ // Current icon is at the final location
         clc
-        adc data__icon_sprite_direction_addend,x // Left direction for first 2 icons, right for last 2
+        adc data__icon_sprite_direction_addend_list,x // Left direction for first 2 icons, right for last 2
         sta board.data__sprite_curr_x_pos_list,x
         asl // Move by two pixels at a time
         sta SP0X,y
         // C64 requires 9 bits for sprite X position. Therefore sprite is set using sprite X position AND we may need to
-        // set the nineth bit in MSIGX (offset bit by sprite number).
+        // set the ninth bit in MSIGX (offset bit by sprite number).
         bcc !clear_msb+
         lda MSIGX
         ora common.data__math_pow2_list,x
@@ -594,7 +594,7 @@ entry:
 // music.
 ptr__substate_fn_list:
     .word private.state__draw_freefall_logo, private.state__show_authors
-    .word private.state__avatar_bounce, private.state__chase_scene
+    .word private.state__archon_bounce, private.state__chase_scene
     .word private.state__end_intro
 
 //---------------------------------------------------------------------------------------------------------------------
@@ -602,8 +602,8 @@ ptr__substate_fn_list:
 .namespace private {
     // A8A5
     // Pointer to string data for each string.
-    txt__string_list:
-        .word resources.txt__intro_authors, resources.txt__intro_empty
+    ptr__txt__intro_list:
+        .word resources.txt__intro_authors, resources.txt__intro_copyright
         .word resources.txt__intro_ea, resources.txt__intro_a_game
         .word resources.txt__intro_freefall_top, resources.txt__intro_freefall_top
         .word resources.txt__intro_freefall_top, resources.txt__intro_freefall_top
@@ -618,27 +618,27 @@ ptr__substate_fn_list:
 
     // A97A
     // Initial sprite y-position for intro logo sprites.
-    data__logo_sprite_start_y_pos_list: .byte $ff, $ff, $ff, $ff, $30, $30, $30
+    data__logo_sprite_start_y_pos_list: .byte $FF, $FF, $FF, $FF, $30, $30, $30
 
     // A981
     // Initial sprite x-position for intro logo sprites.
-    data__logo_sprite_start_x_pos_list: .byte $84, $9c, $b4, $cc, $6c, $9c, $cc
+    data__logo_sprite_start_x_pos_list: .byte $84, $9C, $B4, $CC, $6C, $9C, $CC
 
     // A988
     // Initial color of intro logo sprites.
     data__logo_sprite_color_list: .byte YELLOW, YELLOW, YELLOW, YELLOW, WHITE, WHITE, WHITE
 
-    // ADAA:
+    // ADAA
     // Icon IDs of pieces used in chase scene.
     data__icon_list: .byte GOBLIN, GOLEM, TROLL, KNIGHT
 
-    // ADAE:
+    // ADAE
     // Direction flags of intro sprites ($80=invert direction).
     flag__is_icon_sprite_mirrored_list: .byte FLAG_DISABLE, FLAG_DISABLE, FLAG_ENABLE, FLAG_ENABLE
 
     // ADB2
     // Direction of each icon sprite (FF=left, 01=right).
-    data__icon_sprite_direction_addend: .byte -($01), -($01), $01, $01
+    data__icon_sprite_direction_addend_list: .byte -($01), -($01), $01, $01
 
     // ADB6
     // End position of each intro icon sprite.
@@ -668,7 +668,7 @@ idx__substate_fn_ptr: .byte $00
 
 // BCD1
 // Set to $80 to play intro and $00 to skip intro.
-flag__is_enabed: .byte $00
+flag__is_enabled: .byte $00
 
 //---------------------------------------------------------------------------------------------------------------------
 // Variables
@@ -694,9 +694,9 @@ ptr__substate_fn: .word $0000
     // Number of moves left in x plane in current direction (will reverse direction on 0) when bouncing logo.
     cnt__sprite_x_moves_remaining: .byte $00
 
-    // BD0D
-    // Is TRUE if the bouncing Archon sprite direction is currently moving right.
-    flag__is_sprite_direction_right: .byte $00
+    // BD58
+    // Is TRUE if the bouncing Archon sprite direction is currently moving left.
+    flag__is_sprite_direction_left: .byte $00
 
     // BD15
     // Final set position of sprites after completion of animation.
@@ -743,5 +743,5 @@ ptr__substate_fn: .word $0000
     // BF3C
     // Used to control string rendering ($00 = read row/column fro first bytes of string, $80 = row supplied in x, $C0 =
     // column is #06 and row supplied in x).
-    param__string_pos_ctl_flag: .byte $00
+    flag__string_pos_ctl: .byte $00
 }

@@ -1,6 +1,6 @@
 .filenamespace resources
 //---------------------------------------------------------------------------------------------------------------------
-// Contains sound effect patterns used the icons for moving and attacking and gameplay after each turn.
+// Contains sound effect patterns used by the icons for moving and attacking and gameplay after each turn.
 //---------------------------------------------------------------------------------------------------------------------
 
 // A15E

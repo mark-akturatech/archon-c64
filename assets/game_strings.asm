@@ -103,7 +103,7 @@ txt__game_spell_wasted:
     .text "THAT SPELL WOULD BE WASTED AT THIS TIME"
     .byte STRING_CMD_END
 
-// A4F0
+// A4F1
 txt__game_which_spell:
     .text "SELECT A SPELL"
     .byte STRING_CMD_END
@@ -153,7 +153,7 @@ txt__game_no_more_spells:
     .text "OH, WOE! YOUR SPELLS ARE GONE!"
     .byte STRING_CMD_END
 
-//A5BE
+// A5BE
 txt__game_unicorn:
     .text "UNICORN (GROUND 4)"
     .byte STRING_CMD_END
@@ -199,7 +199,7 @@ txt__game_basilisk:
     .byte STRING_CMD_END
 
 // A65E
-txt__game_sourceress:
+txt__game_sorceress:
     .text "SORCERESS (TELEPORT 3)"
     .byte STRING_CMD_END
 
@@ -214,7 +214,7 @@ txt__game_troll:
     .byte STRING_CMD_END
 
 // A69B
-txt__game_shape_shifter:
+txt__game_shapeshifter:
     .text "SHAPESHIFTER (FLY 5)"
     .byte STRING_CMD_END
 

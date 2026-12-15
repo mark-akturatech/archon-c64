@@ -87,12 +87,12 @@ entry:
     sta private.flag__remaining_player_pieces
     ldx #(BOARD_NUM_MAGIC_SQUARES-1) // 0 offset
 !loop:
-    ldy board.data__magic_square_col_list,x
-    lda board.ptr__board_row_occupancy_lo,y
-    sta FREEZP
-    lda board.ptr__board_row_occupancy_hi,y
-    sta FREEZP+1
     ldy board.data__magic_square_row_list,x
+    lda board.ptr__board_row_occupancy_lo_list,y
+    sta FREEZP
+    lda board.ptr__board_row_occupancy_hi_list,y
+    sta FREEZP+1
+    ldy board.data__magic_square_col_list,x
     lda (FREEZP),y // Get ID of icon on magic square
     bmi !check_win_next+ // Square unoccupied
     // This is clever - continually OR $40 for light or $80 for dark. If all squares are occupied by the same player
@@ -128,13 +128,13 @@ entry:
     cpx #BOARD_NUM_PLAYER_PIECES
     bcc !next+
     inc private.cnt__dark_icons
-    stx private.data__last_dark_icon
+    stx private.data__last_dark_icon_id
     ldy #$80
-    bmi !next++
+    bmi !set_flag+
 !next:
     inc private.cnt__light_icons
     stx private.data__last_light_icon_id
-!next:
+!set_flag:
     tya
     ora private.flag__remaining_player_pieces
     sta private.flag__remaining_player_pieces
@@ -143,7 +143,7 @@ entry:
     bpl !loop-
     lda private.flag__remaining_player_pieces
     bne !next+
-    jmp private.game_over // No icons left on any side. Not sure how this is possible.
+    jmp private.game_over // No icons left on either side (last two icons killed each other)
 !next:
     cmp #$C0
     beq !check_win_next+
@@ -156,7 +156,7 @@ entry:
     jmp !check_win_next+
 !round_complete:
     // Counter is loaded with $FC when both sides first have 3 players or less left. The counter is decremented
-    // after each side has moved. The coutner is reset though when a challenge occurs. If the counter reaches ($F0)
+    // after each side has moved. The counter is reset though when a challenge occurs. If the counter reaches ($F0)
     // then the game is a stalemate. It is loaded with $FC instead of $0C so we can differentiate between a 0 (ie
     // not set) and $F0 (ie stalemate).
     lda cnt__stalemate_moves
@@ -192,10 +192,10 @@ entry:
     // Increase strength of all icons on magic squares.
     ldx #(BOARD_NUM_MAGIC_SQUARES-1) // 0 offset
 !loop:
-    ldy board.data__magic_square_col_list,x
-    lda board.ptr__board_row_occupancy_lo,y
+    ldy board.data__magic_square_row_list,x
+    lda board.ptr__board_row_occupancy_lo_list,y
     sta FREEZP
-    lda board.ptr__board_row_occupancy_hi,y
+    lda board.ptr__board_row_occupancy_hi_list,y
     sta FREEZP+1
     ldy board.data__magic_square_col_list,x
     txa
@@ -221,7 +221,7 @@ entry:
     ldy private.cnt__dark_icons
     cpy #$02
     bcs !check_state+
-    ldy private.data__last_dark_icon
+    ldy private.data__last_dark_icon_id
     cpy data__imprisoned_icon_list+1
     bne !check_state+
     jmp private.game_over__imprisoned
@@ -257,7 +257,7 @@ play_turn:
     lda #$01 // Each turn can have up to 2 icons enabled - 00=icon sprite, and 01=square selection sprite
     sta flag__is_moving_icon
     lda #$00
-    sta data__icon_speed
+    sta data__icon_speed_list
     sta private.flag__is_turn_started
     sta private.flag__is_challenge_required
     sta data__icon_moves
@@ -283,7 +283,7 @@ play_turn:
     sta common.param__icon_offset_list
     // Display icon name and number of moves.
     tax
-    lda board.ptr__icon_name_string_id_list,x
+    lda board.data__icon_name_string_id_list,x
     ldx #$0A
     jsr board.write_text
     // Configure icon initial location.
@@ -293,7 +293,7 @@ play_turn:
     ldy board.data__curr_board_row
     sty board.data__curr_icon_row
     sty private.data__move_row_list
-    // Copy sprite animation set for selected icon in to graphical memory.
+    // Copy sprite animation set for selected icon into graphical memory.
     ldx #$00
     jsr board.convert_coord_sprite_pos
     jsr common.initialize_sprite
@@ -357,17 +357,17 @@ play_turn:
     sta SPENA
 !set_speed:
     lda #$00
-    sta data__icon_speed
+    sta data__icon_speed_list
     lda common.param__icon_offset_list
     and #$07
     cmp #$03 // Golem or Troll?
     bne !next+
-    inc data__icon_speed // Slow down movement of golem and troll
+    inc data__icon_speed_list // Slow down movement of golem and troll
 !next:
     lda data__ai_player_ctl
     cmp flag__is_light_turn
     bne !config_icon+
-    // The original source code has the select_piece logic inline at this location (82E5). We departure here from the
+    // The original source code has the select_piece logic inline at this location (82E5). We depart here from the
     // source (very rare) so we include the logic within the AI file.
     jsr ai.select_piece
     //
@@ -384,7 +384,7 @@ play_turn:
 !next:
     lda private.flag__can_icon_cast
     bpl !end_turn+
-    // Transport piece (selected from trasport spell or when moving spell caster)
+    // Transport piece (selected from transport spell or when moving spell caster)
     ldx common.param__icon_type_list
     lda board.data__piece_icon_offset_list,x
     sta common.param__icon_offset_list
@@ -409,8 +409,8 @@ interrupt_handler:
     lda #FLAG_ENABLE
     sta private.flag__is_turn_started
     lda #$00
-    sta private.cnt__dark_icons
-    sta private.cnt__light_icons
+    sta private.cnt__sprite_y
+    sta private.cnt__sprite_x
     sta private.flag__is_icon_selected
     sta private.cnt__joystick_debounce
     // Configure new player turn sound.
@@ -420,9 +420,9 @@ interrupt_handler:
     inx
 !next:
     lda #PLAYER_SOUND_RECHARGE
-    sta common.flag__is_player_sound_enabled
+    sta common.flag__is_player_sound_enabled_list
     lda #$00
-    sta common.data__voice_note_delay
+    sta common.data__voice_note_delay_list
     txa
     asl
     tay
@@ -438,16 +438,16 @@ interrupt_handler:
     dec private.cnt__turn_delay
     jmp common.complete_interrupt
 !next:
-    lda data__icon_speed
+    lda data__icon_speed_list
     beq !next+
     eor #$FF
-    sta data__icon_speed
+    sta data__icon_speed_list
     bmi !next+
     jmp common.complete_interrupt
 !next:
     lda #FLAG_DISABLE
     sta flag__is_new_square_selected
-    sta private.flag__was_sprite_moved
+    sta flag__was_sprite_moved
     // Set player offset.
     tay
     lda flag__is_light_turn
@@ -580,13 +580,13 @@ interrupt_handler:
     jsr display_message
 !set_square:
     ldx flag__is_moving_icon // 01 if moving selection square, 00 if moving icon
-    lda private.cnt__sprite_x // Number of pixels to move in x direction ($00-$7f for right, $80-ff for left)
+    lda private.cnt__sprite_x // Number of pixels to move in x direction ($00-$7F for right, $80-$FF for left)
     beq !next+
     bmi !move_left+
     // Move sprite right.
     inc board.data__sprite_curr_x_pos_list,x
     dec private.cnt__sprite_x
-    inc private.flag__was_sprite_moved
+    inc flag__was_sprite_moved
     bpl !next+
 !move_left:
     and #$7F
@@ -594,15 +594,15 @@ interrupt_handler:
     // Move sprite left.
     dec board.data__sprite_curr_x_pos_list,x
     dec private.cnt__sprite_x
-    inc private.flag__was_sprite_moved
+    inc flag__was_sprite_moved
 !next:
-    lda private.cnt__sprite_y // Number of pixels to move in y direction ($00-$7f for down, $80-ff for up)
+    lda private.cnt__sprite_y // Number of pixels to move in y direction ($00-$7F for down, $80-$FF for up)
     beq !next+
     bmi !move_up+
     // Move sprite down.
     inc board.data__sprite_curr_y_pos_list,x
     dec private.cnt__sprite_y
-    inc private.flag__was_sprite_moved
+    inc flag__was_sprite_moved
     bpl !next+
 !move_up:
     and #$7F
@@ -610,17 +610,24 @@ interrupt_handler:
     // Move sprite up.
     dec board.data__sprite_curr_y_pos_list,x
     dec private.cnt__sprite_y
-    inc private.flag__was_sprite_moved
+    inc flag__was_sprite_moved
 !next:
-    lda private.flag__was_sprite_moved
+
+// 8508
+// Animate the selected icon and play the movement sound if the icon or selection square was moved.
+// Requires:
+// - X: 01 if moving selection square, 00 if moving icon.
+// - `flag__was_sprite_moved`: Is non-zero if the sprite was moved.
+animate_sprite:
+    lda flag__was_sprite_moved
     bne !next+
-    // Stop sound and reset current animation frame when movemement stopped.
+    // Stop sound and reset current animation frame when movement stopped.
     sta board.cnt__sprite_frame_list,x // A = 00
     cpx #$01 // X is 01 if moving square, 00 for moving icon
     beq !set_icon_sprite_location+
-    sta common.flag__is_player_sound_enabled
+    sta common.flag__is_player_sound_enabled_list
     sta VCREG1
-    sta common.data__voice_note_delay
+    sta common.data__voice_note_delay_list
     jmp !set_icon_sprite_location+
 !next:
     lda magic.idx__selected_spell
@@ -631,7 +638,7 @@ interrupt_handler:
     beq !set_icon_sprite_location+
     // Set animation frame for selected icon and increment frame after 4 pixels of movement.
     // The selected initial frame is dependent on the direction of movement.
-    lda private.idx__start_icon_frame
+    lda idx__start_icon_frame
     sta common.param__icon_sprite_source_frame_list,x
     inc private.idx__icon_frame
     lda private.idx__icon_frame
@@ -641,11 +648,11 @@ interrupt_handler:
     inc board.cnt__sprite_frame_list,x
     // Configure movement sound effect for selected piece.
     lda #FLAG_ENABLE
-    cmp common.flag__is_player_sound_enabled
+    cmp common.flag__is_player_sound_enabled_list
     beq !set_icon_sprite_location+
-    sta common.flag__is_player_sound_enabled
+    sta common.flag__is_player_sound_enabled_list
     lda #$00
-    sta common.data__voice_note_delay
+    sta common.data__voice_note_delay_list
     lda board.ptr__player_sound_pattern_lo_list
     sta OLDTXT
     lda board.ptr__player_sound_pattern_hi_list
@@ -655,22 +662,21 @@ interrupt_handler:
     jmp common.complete_interrupt
 
 // 8367
-// wait for interrupt or 'Q' kepress
+// Wait for interrupt or 'Q' keypress
 wait_for_state_change:
     lda #FLAG_DISABLE
     sta common.flag__cancel_interrupt_state
 !loop:
-    jsr common.check_stop_keypess
+    jsr common.check_stop_keypress
     lda common.flag__cancel_interrupt_state
     beq !loop-
     jmp common.stop_sound
-
 
 // 870D
 // Selects an icon on joystick fire button or moves a selected icon to the selected destination on joystick fire.
 // This method also detects double fire on a spell caster and activates spell selection.
 select_or_move_icon:
-    lda #(FLAG_ENABLE/2) // Default to no action - used $40 here so can do quick asl to turn in to $80 (flag_enable)
+    lda #(FLAG_ENABLE/2) // Default to no action - used $40 here so can do quick asl to turn into $80 (flag_enable)
     sta flag__is_destination_valid
     ldy board.data__curr_board_row
     lda board.data__curr_board_col
@@ -762,9 +768,9 @@ check_icon_destination:
 // Returns the icon type (in A) at board row (in Y) and column (in A).
 get_square_occupancy:
     pha
-    lda board.ptr__board_row_occupancy_lo,y
+    lda board.ptr__board_row_occupancy_lo_list,y
     sta FREEZP
-    lda board.ptr__board_row_occupancy_hi,y
+    lda board.ptr__board_row_occupancy_hi_list,y
     sta FREEZP+1
     pla
     tay
@@ -774,13 +780,13 @@ get_square_occupancy:
 // 6578
 // Cycles counters at the end of each turn. The counters are used to set game phases such as the board color.
 // - Y register is set with the counter offset as follows:
-//   - 0: TBA
-//   - 1: TBA
-//   - 2: TBA
+//   - 0: Battle arena barrier type 1
+//   - 1: Battle arena barrier type 2
+//   - 2: Battle arena barrier type 3
 //   - 3: Board color phase
 // The logic below cycles forwards or backwards between a fixed set of numbers. The direction is dependent on the
 // counter state. If positive, it cycles forwards, negative backwards.
-// The cycle is a bid odd, but it makes sense when the resulting number is shifted right.
+// The cycle is a bit odd, but it makes sense when the resulting number is shifted right.
 // Backward cycle:
 //   8 => 6 0110 lsr => 011 (3)
 //   6 => 2 0010        001 (1)
@@ -788,14 +794,14 @@ get_square_occupancy:
 //   0 => E 1110        111 (7)
 //   E => C 1100        110 (6)
 //   C => 8 1000        100 (4)
-// For Y=3, the right shifted cycle is used as an index in to the board color array. This results (using backwards)
+// For Y=3, the right shifted cycle is used as an index into the board color array. This results (using backwards)
 // example in colors:
 // - PURPLE, BLUE, BLACK, WHITE, CYAN, GREEN (repeat)
 // Note that the colors don't actually do this. The direction is swapped when we reach black or white.
 cycle_phase_counters:
     lda flag__phase_direction_list,y
     bmi !reverse+
-    lda data__phase_cycle,y
+    lda data__phase_cycle_list,y
     cmp #PHASE_CYCLE_LENGTH
     bne !step_count+
     lda #$00 // Reset cycle
@@ -815,7 +821,7 @@ cycle_phase_counters:
     clc
     adc #$02
 !next:
-    sta data__phase_cycle,y
+    sta data__phase_cycle_list,y
     cmp #PHASE_CYCLE_LENGTH
     bcc !set_phase+
     lda #FLAG_ENABLE_FF // Reverse phase
@@ -832,7 +838,7 @@ cycle_phase_counters:
 !return:
     rts
 !reverse:
-    lda data__phase_cycle,y
+    lda data__phase_cycle_list,y
     bne !step_count+
     lda #PHASE_CYCLE_LENGTH
     bpl !next+
@@ -851,12 +857,11 @@ cycle_phase_counters:
     sec
     sbc #$02
 !next:
-    sta data__phase_cycle,y
+    sta data__phase_cycle_list,y
     cmp #$00
     bne !set_phase-
     sta flag__phase_direction_list,y // Reverse phase.
     jmp !set_phase-
-
 
 // 8953
 // Displays an error message on piece selection. The message has $80 added to it and is stored in
@@ -932,10 +937,10 @@ display_message:
         jmp !show_winner+
     !next:
         // Determine the winner. This is a little bit counter intuitive. We start with $86 (so high bit is set). The
-        // BIT check then increments to $87 if the high bit is set in `private.flag__remaining_player_pieces` (ie winner is dark or tie).
-        // The value is incremented again if the value > $80 (tie).
+        // BIT check then increments to $87 if the high bit is set in `private.flag__remaining_player_pieces` (ie
+        // winner is dark or tie). The value is incremented again if the value > $80 (tie).
         // The result is then set as the string ID - but the string ID only goes up to $46 (70). This is OK as the
-        // write method multiples the ID by 2 (ignoreing overflow), so we get offset 12 (for 86) or 14 or 16 which is
+        // write method multiples the ID by 2 (ignoring overflow), so we get offset 12 (for 86) or 14 or 16 which is
         // string 6 (light wins) and 7 (dark wins) or 8 (tie). Makes sense eventually.
         ldy #$86 // Light wins
         bit private.flag__remaining_player_pieces
@@ -951,8 +956,8 @@ display_message:
         // Play outro music.
         lda #FLAG_ENABLE
         sta common.param__is_play_outro
-        .const index_state__end_intro = $04
-        lda #index_state__end_intro
+        .const INDEX_STATE_END_INTRO = $04
+        lda #INDEX_STATE_END_INTRO
         sta intro.idx__substate_fn_ptr
         sei
         lda #<outro_interrupt_handler
@@ -1003,7 +1008,7 @@ display_message:
         lda board.data__curr_board_row
         sta idx__board_row
         lda #$00 // Stating animation frame 0
-        sta private.idx__start_icon_frame
+        sta idx__start_icon_frame
         jsr verify_valid_move
     !next:
         lda #$0C // Move 12 pixels to the right
@@ -1024,7 +1029,7 @@ display_message:
         lda board.data__curr_board_row
         sta idx__board_row
         lda #LEFT_FACING_ICON_FRAME
-        sta private.idx__start_icon_frame
+        sta idx__start_icon_frame
         jsr verify_valid_move
         lda #$8C // Move 12 pixels to the left
         sta private.cnt__sprite_x
@@ -1044,9 +1049,9 @@ display_message:
         sta idx__board_col
         lda flag__is_new_square_selected
         cmp #$01
-        beq !next+ // Pefer left/right facing when moving diagonally
+        beq !next+ // Prefer left/right facing when moving diagonally
         lda #$08  // Stating animation frame 8
-        sta private.idx__start_icon_frame
+        sta idx__start_icon_frame
     !next:
         jsr verify_valid_move
         lda #$90 // Move 16 pixels up
@@ -1069,9 +1074,9 @@ display_message:
         sta idx__board_col
         lda flag__is_new_square_selected
         cmp #$01
-        beq !next+ // Pefer left/right facing when moving diagonally
+        beq !next+ // Prefer left/right facing when moving diagonally
         lda #$04 // Start animation frame 4
-        sta private.idx__start_icon_frame
+        sta idx__start_icon_frame
     !next:
         jsr verify_valid_move
         lda #$10 // Move down 16 pixels
@@ -1130,9 +1135,9 @@ display_message:
     !return:
         rts
 
-    // 88Bf
+    // 88BF
     // Challenge warning is only shown if try to move off a square occupied by the other player. The player must either
-    // challenge or move to the previous square they were in to continue moving.
+    // challenge or move to the previous square they were into continue moving.
     warn_on_challenge:
         ldy board.data__curr_board_row
         lda board.data__curr_board_col
@@ -1154,7 +1159,7 @@ display_message:
         rts
 
     // 88E1
-    // Detect if the destination square is already occupied by an icon for the same player. Abort the move it is is.
+    // Detect if the destination square is already occupied by an icon for the same player. Abort the move it is.
     warn_on_occupied_square:
         ldy idx__board_row
         lda idx__board_col
@@ -1212,7 +1217,7 @@ display_message:
         rts
 
     // 893C
-    // Incremenet the move counter and display the limit reached warning if the player has no more moves left.
+    // Increment the move counter and display the limit reached warning if the player has no more moves left.
     warn_on_move_limit_reached:
         ldy private.cnt__moves
         iny
@@ -1222,7 +1227,7 @@ display_message:
         rts
 
     // 8948
-    // Clear the last text row under the board. Leave's the first text row untouched.
+    // Clear the last text row under the board. Leaves the first text row untouched.
     // Sets:
     // - Clears graphical character memory for row 24 (0 offset).
     // Notes:
@@ -1237,7 +1242,7 @@ display_message:
         rts
 
     // 897B
-    // transport piece
+    // Transport an icon from the selected square to the destination square.
     transport_icon:
         ldx #$00
         stx cnt__interrupts
@@ -1297,9 +1302,9 @@ display_message:
         jsr board.set_icon_sprite_location
         // Configure transport sound effect.
         lda #FLAG_ENABLE
-        sta common.flag__is_player_sound_enabled
+        sta common.flag__is_player_sound_enabled_list
         ldx #$00
-        stx common.data__voice_note_delay
+        stx common.data__voice_note_delay_list
         //
         lda #<resources.snd__effect_transport
         sta OLDTXT
@@ -1324,7 +1329,7 @@ display_message:
         lda #>transport_icon_interrupt
         sta main.ptr__raster_interrupt_fn+1
         cli
-        // Wait for animation to completee.
+        // Wait for animation to complete.
         jsr wait_for_state_change
         lda #EMPTY_SPRITE_BLOCK
         sta SPTMEM
@@ -1383,12 +1388,12 @@ display_message:
     create_title:
         lda common.ptr__sprite_56_mem
         sta FREEZP+2 // Sprite location
-        sta data__temp_storage
-        sta data__temp_storage+1
+        sta temp__storage
+        sta temp__storage+1
         lda common.ptr__sprite_56_mem+1
         sta FREEZP+3
         lda #$03 // Number of letters per sprite
-        sta data__temp_storage+2
+        sta temp__storage+2
         ldx #$00
     !char_loop:
         lda txt__game_name,x // Get title letter
@@ -1412,19 +1417,19 @@ display_message:
         cpy #$08
         bcc !loop-
         // Set next letter.
-        inc data__temp_storage
-        lda data__temp_storage
+        inc temp__storage
+        lda temp__storage
         sta FREEZP+2
-        dec data__temp_storage+2
+        dec temp__storage+2
         bne !next+
         // Sprite full - Move to next sprite.
         lda #$03
-        sta data__temp_storage+2
-        lda data__temp_storage+1
+        sta temp__storage+2
+        lda temp__storage+1
         clc
         adc #BYTES_PER_SPRITE
         sta FREEZP+2
-        sta data__temp_storage
+        sta temp__storage
         bne !next+
         inc FREEZP+3
     !next:
@@ -1519,14 +1524,14 @@ data__icon_num_moves_list:
 
 // 8B77
 // Index of magic squares within the square occupancy array.
-data__magic_square_offset_list: .byte $04, BOARD_WIZARD_MAGIC_SQUARE_IDX, $28, BOARD_SOURCERESS_MAGIC_SQUARE_IDX, $4C
+data__magic_square_offset_list: .byte $04, BOARD_WIZARD_MAGIC_SQUARE_IDX, $28, BOARD_SORCERESS_MAGIC_SQUARE_IDX, $4C
 
 // 8BD2
 // Colors used for each board game phase.
 data__phase_color_list: .byte BLACK, BLUE, RED, PURPLE, GREEN, YELLOW, CYAN, WHITE
 
 // 95F8
-// Provised pointers to the sounds that may be made during game play.
+// Provides pointers to the sounds that may be made during game play.
 ptr__sound_game_effect_list:
     .word resources.snd__effect_player_light_turn  // 04
     .word resources.snd__effect_player_dark_turn   // 06
@@ -1545,7 +1550,7 @@ ptr__sound_game_effect_list:
 .segment Data
 
 // BCC0
-// Is positive (55) for AI light, negative (AA) for AI dark, (00) for neither, (FF) or both.
+// Is positive (55) for AI light, negative (AA) for AI dark, (00) for neither, (FF) for both.
 data__ai_player_ctl: .byte $00
 
 // BCC2
@@ -1557,12 +1562,12 @@ data__curr_player_color: .byte $00
 flag__is_light_turn: .byte $00
 
 // BCC7
-// Represents the direction of specific phases within the
+// Represents the direction of each phase counter (<$80: counting up; >=$80: counting down). See `cycle_phase_counters`.
 flag__phase_direction_list:
     .byte $00
     .byte $00
     .byte $00
-// Color phase direction (<$80: light to dark; >=$80: dark to light).
+// Color phase direction (<$80: dark to light; >=$80: light to dark).
 flag__is_phase_towards_dark:
     .byte $00
 
@@ -1593,7 +1598,7 @@ data__challenge_icon: .byte $00
 
 // BD09
 // Delay between movement for selected icon. Is only delayed for Golem and Troll.
-data__icon_speed: .byte $00, $00
+data__icon_speed_list: .byte $00, $00
 
 // BD11
 // Current board color phase (colors phase between light and dark as time progresses).
@@ -1608,7 +1613,7 @@ data__imprisoned_icon_list: .byte $00, $00
 flag__is_new_square_selected: .byte $00
 
 // BD55
-// Interrrupt response saved after interrupt was completed.
+// Interrupt response saved after interrupt was completed.
 data__last_interrupt_response_flag: .byte $00
 
 // BD70
@@ -1634,24 +1639,28 @@ data__curr_time: .byte $00
 
 // BF3D
 // State cycle counters (counts up and down using numbers 0, 2, 6, 8, C and E).
-data__phase_cycle:
+data__phase_cycle_list:
     .byte $00
     .byte $00
     .byte $00
 // BF40
-// Color phase direction (<$80: light to dark; >=$80: dark to light).
+// Current board color phase (0 for black up to $0E for white). See `cycle_phase_counters`.
 data__phase_cycle_board:
     .byte $00
+
+// BCEB
+// Icon direction initial sprite frame offset.
+idx__start_icon_frame: .byte $00
+
+// BD0D
+// Is non-zero if the board sprite was moved (in X or Y direction) since last interrupt
+flag__was_sprite_moved: .byte $00
 
 //---------------------------------------------------------------------------------------------------------------------
 // Private variables.
 .namespace private {
-    // BCEB
-    // Icon direction initial sprite frame offset.
-    idx__start_icon_frame: .byte $00
-
     // BCED
-    // Toggles after each play so is high after both players had completed thier turn.
+    // Toggles after each play so is high after both players had completed their turn.
     flag__is_round_complete: .byte $00
 
     // BCF3
@@ -1660,7 +1669,7 @@ data__phase_cycle_board:
     cnt__turn_delay: .byte $00
 
     // BCFC
-    // An icon is currently selected for movemement.
+    // An icon is currently selected for movement.
     flag__is_icon_selected: .byte $00
 
     // BCFF
@@ -1692,10 +1701,6 @@ data__phase_cycle_board:
     // pieces and $C0 if both light and dark pieces remain.
     flag__remaining_player_pieces: .byte $00
 
-    // BD0D
-    // Is non-zero if the board sprite was moved (in X or Y direction) since last interrupt
-    flag__was_sprite_moved: .byte $00
-
     // BD2D
     // Sprite byte counter used to copy sprite line by line when transporting an icon
     idx__sprite_shape_source_row: .byte $00
@@ -1724,7 +1729,7 @@ data__phase_cycle_board:
 
     // BF1A
     // Temporary data storage area used for creating the icon logo sprite.
-    data__temp_storage: .byte $00, $00, $00
+    temp__storage: .byte $00, $00, $00
 
     // BF20
     // Temporary storage used to store calculated column for diagonal move exceeded determination.
@@ -1752,7 +1757,7 @@ data__phase_cycle_board:
 
     // BF33
     // Icon ID of last dark icon.
-    data__last_dark_icon: .byte $00
+    data__last_dark_icon_id: .byte $00
 
     // BF36
     // Light remaining icon count.

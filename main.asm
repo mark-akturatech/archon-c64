@@ -6,7 +6,7 @@
 //---------------------------------------------------------------------------------------------------------------------
 // Reverse engineered source code for C64 Archon (c) 1983 by Free Fall Associates.
 //
-// Full resepct to the awesome authors:
+// Full respect to the awesome authors:
 // - Anne Westfall, Jon Freeman, Paul Reiche III
 //
 // THANK YOU FOR MANY YEARS OF MEMORABLE GAMING. ARCHON ROCKS!!!
@@ -31,10 +31,10 @@
 .segmentdef Assets [startAfter="InitializedData"] // Asset constants stored in the file
 .segmentdef RelocatedResources [startAfter="Assets", virtual, hide] // Resources relocated out of graphics memory
 //
-.segmentdef Data [start=$c000, virtual] // Data set once on initialization
+.segmentdef Data [start=$C000, virtual] // Data set once on initialization
 .segmentdef VariablesStart [startAfter="Data", virtual, hide]
 .segmentdef Variables [startAfter="VariablesStart", virtual] // Data that is reset on a new game
-.segmentdef VariablesEnd [startAfter="Variables", virtual, hide, max=$cfff]
+.segmentdef VariablesEnd [startAfter="Variables", virtual, hide, max=$CFFF]
 
 //---------------------------------------------------------------------------------------------------------------------
 // Output File
@@ -49,13 +49,13 @@
 #import "src/io.asm" // Standard C64 memory and IO addresses using "MAPPING THE Commodore 64" constants names.
 #import "src/const.asm" // Game specific constants.
 #import "src/resources.asm" // Game resources such as sprites, character sets, text and music phraseology.
-#import "src/common.asm" // Library of code and assets used by the intro, board and battle arean states.
+#import "src/common.asm" // Library of code and assets used by the intro, board and battle arena states.
 #import "src/intro.asm" // Code and assets used by the introduction.
-#import "src/board_walk.asm" // Code and assets used during the introduction to walk icons on to the board.
+#import "src/board_walk.asm" // Code and assets used during the introduction to walk icons onto the board.
 #import "src/game.asm" // Code and assets used during main game play.
 #import "src/board.asm" // Code and assets used to render the game board.
 #import "src/magic.asm" // Code and assets used to select and cast spells.
-#import "src/challenge.asm" // Code and assets used during challenge and battle erena game play.
+#import "src/challenge.asm" // Code and assets used during challenge and battle arena game play.
 #import "src/ai.asm" // Code and assets used for AI in board and challenge game play.
 
 //---------------------------------------------------------------------------------------------------------------------
@@ -63,7 +63,7 @@
 //---------------------------------------------------------------------------------------------------------------------
 .segment Upstart
 
-BasicUpstart2(entry)
+BasicUpstart2(startup)
 
 //---------------------------------------------------------------------------------------------------------------------
 // Entry
@@ -86,7 +86,7 @@ entry:
     tsx
     stx private.ptr__stack // Store stack so we can restore it after each game loop (stop memory leaks?)
     lda #FLAG_ENABLE
-    sta intro.flag__is_enabed // Enable introduction on game launch
+    sta intro.flag__is_enabled // Enable introduction on game launch
     sta common.flag__game_loop_state // Enable intro game loop state. See `game_state_loop` comment for details.
     // Set number of seconds before game autoplays if no option selected within the options menu. The timer reads the
     // second jiffy counter, which is incremented every 256 jiffies.
@@ -110,7 +110,7 @@ game_state_loop:
     jsr common.stop_sound
     //
     // Clears variable storage area.
-    // Note that the logic below will clear past the end of the storage area up to #$ff.
+    // Note that the logic below will clear past the end of the storage area up to #$FF.
     lda #<private.ptr__variables_start
     sta FREEZP+2
     lda #>private.ptr__variables_start
@@ -135,8 +135,8 @@ game_state_loop:
     // dark players. We use the term piece here to relate to a single icon in play on the board. Each piece is a
     // specific icon (eg a Wizard) but there may be multiple pieces of the same icon (eg Knight).
     // The matrix contains icon offsets (see constant.asm file for a list of icon offsets). An offset is used as an
-    // index in to a list of icon attributes and resources. For example, a Golem icon has offset $03. Therefore,
-    // the Golem is graphically represented by resources in 4th (we start counting at 0) sprite group and its' speed is
+    // index into a list of icon attributes and resources. For example, a Golem icon has offset $03. Therefore,
+    // the Golem is graphically represented by resources in 4th (we start counting at 0) sprite group and its speed is
     // the 4th value in the speed list and so on. A wizard is offset $01, so it is the 2nd sprite group and the 2nd
     // speed in the list.
     // There are two types of icon matrices used throughout the source code:
@@ -147,19 +147,19 @@ game_state_loop:
     //   Knights on the board). An example is the current strength of each icon. These matrix are ordered in the same
     //   order as the `data__piece_icon_offset_list`, which is initial placement order.
     // As the piece matrix is ordered the same as `data__piece_icon_offset_list` and `data__piece_icon_offset_list`
-    // contains a list of icon offsets and as type matricies are always ordered in type order, we can now easily
+    // contains a list of icon offsets and as type matrices are always ordered in type order, we can now easily
     // derive data about a specific piece by reading `data__piece_icon_offset_list` and using the result as an index
-    // in to the type array.
-    // OK, so this is complex, but lets look at the example below. Here we have a piece matrix for the current
+    // into the type array.
+    // OK, so this is complex, but let's look at the example below. Here we have a piece matrix for the current
     // strength of each piece. The piece strength may reduce (during battle) or increase (while healing). However a
     // piece always starts with the same initial strength for the icon it represents. So, below we loop through all the
-    // pieces and read the icon offset for the piece from `data__piece_icon_offset_list` and use that as an index in to
+    // pieces and read the icon offset for the piece from `data__piece_icon_offset_list` and use that as an index into
     // `data__icon_strength_list` to get the strength for the icon and write it to `data__piece_strength_list` using
     // the piece index as the offset.
     // This type of logic is used throughout the code to determine speed, weapon power, sprite group offsets, number of
     // moves per turn and so on.
-    // Oh also, lets explain the comment `0 offset` (see below). This just means `0 to n-1` instead of `1 to n`. It is
-    // common in logic to cound from 0 especially when the counter is used as an index to a memory address.
+    // Oh also, let's explain the comment `0 offset` (see below). This just means `0 to n-1` instead of `1 to n`. It is
+    // common in logic to count from 0 especially when the counter is used as an index to a memory address.
     ldx #(BOARD_TOTAL_NUM_PIECES-1) // 0 offset
 !loop:
     ldy board.data__piece_icon_offset_list,x
@@ -191,10 +191,10 @@ game_state_loop:
     // The game uses $55 to represent light player and $AA for dark. The reason is that the value can be written to
     // the board border character dot data to represent color 1 (green) or color 2 (blue) to indicate the current
     // player. This is pretty clever - it is how they change the board border color (the ring of characters around
-    // the game board) by effectively writing a few bytes in to the character dot data.
+    // the game board) by effectively writing a few bytes into the character dot data.
     // However, most FALSE/TRUE flags use <$80 for FALSE and >=$80 for TRUE (so can use BMI/BPL). Therefore, copying
-    // the player color (eg $55 for light) to `flag__is_light_turn` effectively puts FALSE in this flag therefore
-    // indicating that it is the dark players turn.
+    // the player color (eg $55 for light) to `flag__is_light_turn` effectively puts FALSE in this flag for light
+    // and TRUE for dark.
     lda game.data__curr_player_color
     sta game.flag__is_light_turn
     //
@@ -206,7 +206,7 @@ game_state_loop:
     sta game.data__phase_color // This sets the phase for the board walk animation
     //
     // Play the game intro if it hasn't already been played.
-    lda intro.flag__is_enabed
+    lda intro.flag__is_enabled
     beq !skip+
     jsr play_intro
 !skip:
@@ -237,14 +237,14 @@ game_state_loop:
     sta SCROLX
     //
     // Display the board intro (walking icons to each square).
-    lda intro.flag__is_enabed
+    lda intro.flag__is_enabled
     beq !skip+
     jsr board_walk.entry
 !skip:
     lda #FLAG_DISABLE
     sta common.param__is_copy_icon_sprites // There is no real need to initialize this here.
     lda #FLAG_DISABLE
-    sta intro.flag__is_enabed // Don't play intro again
+    sta intro.flag__is_enabled // Don't play intro again
     //
     lda TIME+1
     sta game.data__curr_time // Store time - used to start an AI vs AI game if we timeout on the options page
@@ -257,7 +257,7 @@ game_state_loop:
     dex
     bpl !loop-
     //
-    // Set the board by placing an incrementing index in to `data__piece_icon_offset_list` in each initially occupied
+    // Set the board by placing an incrementing index into `data__piece_icon_offset_list` in each initially occupied
     // square. The offset list contains a list of all icons in the correct board order (light in top part of list,
     // dark in bottom). Therefore, writing 00 in square 1 will add a Valkyrie (first item in the list), 01 an
     // archer and so on. The below creates a board occupancy matrix as follows (where $80 is empty):
@@ -317,14 +317,14 @@ game_state_loop:
     // the phase on the darker side if light is first or the lighter side if dark is first. This should reduce any
     // advantage that the first player has.
     // Further, the phase direction (from light to dark or vice versa) starts in the favor of the second player.
-    // OK, lets explain phases here... the game transitions between phases as time goes on. On the board, the phases
+    // OK, let's explain phases here... the game transitions between phases as time goes on. On the board, the phases
     // go from light to dark and then dark to light and light to dark again and so on. The phases are used to set the
     // color in variable board color squares. A light player is stronger on lighter colors and vice versa.
     // Phases are also used in the battle arena to add, remove and change obstacles within the arena.
     // The phases count up in increments of 2 (ie 0, 2, 6, 8, C and E). This is to simplify the logic within the
     // battle arena. However for the board phases, we really want to step in increments of 1. So here we have to
     // divide the phase by 2 to determine the phase color index.
-    // Oh and notice it jumps from 2 to 6 and 8 to C - there are two phases (and 2 colors) that arent used at all.
+    // Oh and notice it jumps from 2 to 6 and 8 to C - there are two phases (and 2 colors) that aren't used at all.
     // These can be enabled and the game works with 2 additional board and arena obstacle colors which is cool.
     lda #(PHASE_MIDDLE*2) // Purple
     ldy game.flag__is_light_turn
@@ -343,12 +343,12 @@ game_state_loop:
     jmp game.entry
 
 // 4766
-// Copies the game state pointers (into, game, challenge) to data memory. The pointers are called at the end of each
+// Copies the game state pointers (intro, game, challenge) to data memory. The pointers are called at the end of each
 // game state (ie the intro end, a player turn completes or a challenge completes). I assume the addresses are copied
 // so that they can be replaced for debugging.
 prep_game_states:
-    .const NUMBER_GAME_STATES = 3
-    ldx #(NUMBER_GAME_STATES*2-1) // 0 offset
+    .const NUM_GAME_STATES = 3
+    ldx #(NUM_GAME_STATES*2-1) // 0 offset
 !loop:
     lda private.ptr__source_game_state_fn_list,x
     sta private.ptr__game_state_fn_list,x
@@ -367,6 +367,15 @@ play_challenge:
 // 8016
 play_intro:
     jmp (private.ptr__game_state_fn_list+4)
+
+// This is not part of the original source. The original game is loaded by a separate program that moves everything into
+// place before starting the game at $6100. Our source extends past $A000, so we need to hide the BASIC ROM before any
+// assets are read.
+startup:
+    lda R6510
+    and #%1111_1110
+    sta R6510
+    jmp entry
 
 //---------------------------------------------------------------------------------------------------------------------
 // Private routines.
@@ -390,7 +399,7 @@ play_intro:
         //   ...   |
         //   ...   |
         //   0fff -+
-        //   1000 -+- sprite memory (or 2000 for bank 0 and 2 as these banks copy the default charset in to 1000)
+        //   1000 -+- sprite memory (or 2000 for bank 0 and 2 as these banks copy the default charset into 1000)
         //   ...   |
         //   ...   |
         //   2000 -+
@@ -413,7 +422,6 @@ play_intro:
         sta VMCSB
         //
         // Set RAM visible at $A000-$BFFF.
-        // We don't actually need this as we fit everything in before $A000, but we'll leave it in.
         lda R6510
         and #%1111_1110
         sta R6510
@@ -451,7 +459,7 @@ play_intro:
         sta SCROLY
         lda #251
         sta RASTER
-        // Reenable interrupts.
+        // Re-enable interrupts.
         lda IRQMASK
         ora #%1000_0001
         sta IRQMASK
@@ -461,7 +469,7 @@ play_intro:
     // BC8B
     // Since this routine is at the end of the application in the original source, I am guessing this routine allows
     // additional debugging code to be added in runtime without overwriting used memory/code.
-    // Requires
+    // Requires:
     // - A: Low byte of interrupt interceptor routine memory address
     // Sets:
     // - A: High byte of interrupt interceptor routine memory address
@@ -474,13 +482,13 @@ play_intro:
 
     // 637E
     // Check if the raster interrupt has occurred and call the appropriate interrupt handlers.
-    // This funciton is called on each interrupt.
+    // This function is called on each interrupt.
     interrupt_interceptor:
         lda VICIRQ
         and #%0000_0001
         beq !skip+ // Non-raster interrupt?
         // Many games use this approach to run interrupts on a fixed time based schedule. In previous logic we hooked
-        // in to the raster interrupt and configured it to trigger an interrupt on every 251st raster. The screen
+        // into the raster interrupt and configured it to trigger an interrupt on every 251st raster. The screen
         // is drawn at regular intervals (60 times a second for NTSC or 50 times for PAL) and therefore we know that
         // this interrupt will also occur at a regular interval.
         // So now any of our logic just needs to update the `ptr__raster_interrupt_fn` location to point to an
@@ -513,7 +521,7 @@ play_intro:
 // Data
 //---------------------------------------------------------------------------------------------------------------------
 // Data in this area are not cleared on each game state change (after after a new game).
-// In the original souce, data in this range typically starts at BCC0 and continues to BCD2, however some lower
+// In the original source, data in this range typically starts at BCC0 and continues to BCD2, however some lower
 // addresses are used within the application.
 .segment Data
 
@@ -523,7 +531,7 @@ play_intro:
 ptr__raster_interrupt_fn: .word $0000
 
 // BCCE
-// Pointer to default kernal system interrupt handler that is called on a non-raster interrupt.
+// Pointer to default KERNAL system interrupt handler that is called on a non-raster interrupt.
 ptr__system_interrupt_fn: .word $0000
 
 //---------------------------------------------------------------------------------------------------------------------
@@ -532,7 +540,7 @@ ptr__system_interrupt_fn: .word $0000
     // 0334
     // Pointer to each main game routine copied from the function list source. I assume they do this so that they can
     // repoint the routine pointers after the game has loaded for testing and debugging purposes.
-    ptr__game_state_fn_list: .word $0000, $0000, $000
+    ptr__game_state_fn_list: .word $0000, $0000, $0000
 
     // BCC4
     // Stored stack pointer so that stack is reset on each state update.
@@ -543,10 +551,10 @@ ptr__system_interrupt_fn: .word $0000
 // Variables
 //---------------------------------------------------------------------------------------------------------------------
 // Variable data is cleared completely on each new game.
-// In the original souce, variable data starts at BCD3 and continues to the end of the data area.
+// In the original source, variable data starts at BCD3 and continues to the end of the data area.
 //
 // The variable data memory block is flanked by `VariablesStart` and `VariablesEnd`, allowing us to dynamically
-// calculate the size of the memory block at compilation time. This is then used to clear the variabe data at the
+// calculate the size of the memory block at compilation time. This is then used to clear the variable data at the
 // start of each game loop.
 
 //---------------------------------------------------------------------------------------------------------------------
@@ -559,11 +567,11 @@ ptr__system_interrupt_fn: .word $0000
     // ... Variables within other files will be inserted here ...
 
     // BF1A
-    // Index in to the matrix of dark icon types.
+    // Index into the matrix of dark icon types.
     idx__dark_icon_type: .byte $00
 
     // BF1B
-    // Index in to the matrix of light icon types.
+    // Index into the matrix of light icon types.
     idx__light_icon_type: .byte $00
 
     .segment VariablesEnd

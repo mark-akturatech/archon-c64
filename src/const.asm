@@ -10,16 +10,16 @@
 .const KEY_F3 = $05 // F3 KEY
 .const KEY_F5 = $06 // F5 KEY
 .const KEY_F7 = $03 // F7 KEY
-.const KEY_Q = $Bf // Q key
+.const KEY_Q = $BF // Q key
 
 //---------------------------------------------------------------------------------------------------------------------
 // Miscellaneous constants.
 
 // Sprite constants.
-.const BYTES_PER_SPRITE = 64; // Bytes consumed by each sprite
-.const BYTES_PER_ICON_SPRITE = 54; // Stored icon sprites are not full height and therefore consume less memory.
-.const BYTES_PER_WEAPON_SPRITE = 8; // Weapon and projectile sprites are tiny and monochromatic.
-.const EMPTY_SPRITE_BLOCK = 15 // Address VICMEM+15*BYTES_PER_SPRITE contains a contiguous 64 bytes of 0's athat can be used as a blank sprite.
+.const BYTES_PER_SPRITE = 64 // Bytes consumed by each sprite
+.const BYTES_PER_ICON_SPRITE = 54 // Stored icon sprites are not full height and therefore consume less memory.
+.const BYTES_PER_WEAPON_SPRITE = 8 // Weapon and projectile sprites are tiny and monochromatic.
+.const EMPTY_SPRITE_BLOCK = 15 // Block of 64 contiguous 0's used as a blank sprite
 
 // Animation frame offset constants.
 .const RIGHT_FACING_ICON_FRAME = $00
@@ -32,23 +32,23 @@
 .const DOWN_FACING_ATTACK_FRAME = $10
 
 // Text screen constants.
-.const NUM_SCREEN_COLUMNS = 40; // $28
-.const NUM_SCREEN_ROWS = 25; // $19
+.const NUM_SCREEN_COLUMNS = 40 // $28
+.const NUM_SCREEN_ROWS = 25 // $19
 
 // Flag constants.
-.const FLAG_DISABLE = $00; // Off
-.const FLAG_ENABLE = $80; // Enabled
+.const FLAG_DISABLE = $00 // Off
+.const FLAG_ENABLE = $80 // Enabled
 .const FLAG_ENABLE_FF = $FF // Some logic uses FF for Enabled. Shouldn't as $80 will work fine.
 
-// Player fot data color flags.
-.const NUM_PLAYERS = 2 // Total bumber of players
-.const PLAYER_LIGHT_COLOR_STATE = $55 // Value loaded in to character dot data to represent character color 1
-.const PLAYER_DARK_COLOR_STATE = $AA // Value loaded in to character dot data to represent character color 2
+// Player dot data color flags.
+.const NUM_PLAYERS = 2 // Total number of players
+.const PLAYER_LIGHT_COLOR_STATE = $55 // Value loaded into character dot data to represent character color 1
+.const PLAYER_DARK_COLOR_STATE = $AA // Value loaded into character dot data to represent character color 2
 
 // Phase cycle constants.
 .const PHASE_LENGTH = 7 // Number of color phases
-.const PHASE_MIDDLE = floor(PHASE_LENGTH/2) // Middle phase (used as the intial phase at the start of the game)
-.const PHASE_CYCLE_LENGTH = PHASE_LENGTH*2 // Length of colour cycle (7 colors forward, then 7 colors in reverse)
+.const PHASE_MIDDLE = floor(PHASE_LENGTH/2) // Middle phase (used as the initial phase at the start of the game)
+.const PHASE_CYCLE_LENGTH = PHASE_LENGTH*2 // Length of color cycle (7 colors forward, then 7 colors in reverse)
 
 // Time constants.
 .const JIFFIES_PER_SECOND = 64 // Approximate number of jiffies per second.
@@ -135,7 +135,7 @@
 .const STRING_LIGHT_WINS = 06
 .const STRING_DARK_WINS = 07
 .const STRING_TIE = 08
-.const STRING_REVERED_TIME = 09
+.const STRING_REVERSED_TIME = 09
 .const STRING_HEAL_WHICH = 10
 .const STRING_TELEPORT_WHICH = 11
 .const STRING_TELEPORT_WHERE = 12
@@ -149,11 +149,11 @@
 .const STRING_ICON_IMPRISONED = 20
 .const STRING_AIR = 21
 .const STRING_FIRE = 22
-.const STRING_WATER = 23
-.const STRING_EARTH = 24
+.const STRING_EARTH = 23
+.const STRING_WATER = 24
 .const STRING_SEND_WHERE = 25
 .const STRING_WIZARD = 26
-.const STRING_SOURCERESS = 27
+.const STRING_SORCERESS = 27
 .const STRING_TELEPORT = 44
 .const STRING_HEAL = 45
 .const STRING_SHIFT_TIME = 46
@@ -196,7 +196,7 @@
 .const BOARD_LIGHT_SQUARE = $60
 .const BOARD_VARY_SQUARE = $E0
 .const BOARD_WIZARD_MAGIC_SQUARE_IDX = $24
-.const BOARD_SOURCERESS_MAGIC_SQUARE_IDX = $2C
+.const BOARD_SORCERESS_MAGIC_SQUARE_IDX = $2C
 
 //---------------------------------------------------------------------------------------------------------------------
 // Spell constants.
@@ -228,9 +228,9 @@
 // Challenge constants.
 
 .const NUM_BARRIER_TYPES = 3
-.const NUMBER_CHALLENGE_SPRITES = 4; // 2 player icos + 2 weapons/projectiles
+.const NUM_CHALLENGE_SPRITES = 4 // 2 player icons + 2 weapons/projectiles
 .const SPRITE_Y_OFFSCREEN = $CE
-.const PLAYER_SOUND_MOVE = (FLAG_ENABLE + 0) // Player icon movememnt sound
+.const PLAYER_SOUND_MOVE = (FLAG_ENABLE + 0) // Player icon movement sound
 .const PLAYER_SOUND_RECHARGE = (FLAG_ENABLE + 1) // Player recharge expired sound - can activate weapon again
 .const PLAYER_SOUND_WEAPON = (FLAG_ENABLE + 2) // Player weapon sound
 .const PLAYER_SOUND_HIT = (FLAG_ENABLE + 3) // Player hit sound

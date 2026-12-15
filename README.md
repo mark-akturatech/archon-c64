@@ -2,7 +2,7 @@
 
 ## Purpose
 
-This project the result of reverse engineering the iconic Commodore 64 game **Archon (c) 1983** by Free Fall Associates.
+This project is the result of reverse engineering the iconic Commodore 64 game **Archon (c) 1983** by Free Fall Associates.
 
 The reproduction code is intended to be a true replication of the source logic with the exception of original memory locations.
 
@@ -12,7 +12,7 @@ Extensive comments have been provided to help understand the source code.
 
 ## Why?
 
-Archon formed a large part of my childhood. I spent many hours playing Archon with my friends and the AI was way ahead of it's time.
+Archon formed a large part of my childhood. I spent many hours playing Archon with my friends and the AI was way ahead of its time.
 
 I was recently thinking about source code from games like Archon being lost forever and decided to do something about it.
 
@@ -24,8 +24,10 @@ Also, this is my first reverse engineering project and I wanted to spend time to
 
 Additional documentation is provided in the following files:
 
-- [TERMINOLOGY.md](TERMINOLOGY.md) for a list of terms used within labels and source code comments.
-- [INTERESTING.md](INTERESTING.md) for interesting insights and functionality derived from the source code.
+- [TERMINOLOGY.md](docs/TERMINOLOGY.md) for a list of terms used within labels and source code comments.
+- [INTERESTING.md](docs/INTERESTING.md) for interesting insights and functionality derived from the source code.
+- [WORKINGS.md](docs/WORKINGS.md) for an overview of how the game works.
+- [CHEATS.md](docs/CHEATS.md) for cheats that can be used with the original game.
 - [Mapping the C64](http://unusedino.de/ec64/technical/project64/mapping_c64.html) for extensive documentation on various C64 memory addresses and kernal functionality.
 
 ## Development Environment
@@ -92,7 +94,9 @@ Where relevant, all magic numbers will be replaced with a descriptive constant.
 
 ## Build
 
-Build using Kick Assembler V5.24.
+Build `main.asm` using Kick Assembler V5.24 or later. Run the assembler from the root directory of the project as assets are imported relative to this directory.
+
+Archon uses the SID chip to generate random numbers, so sound emulation must be enabled when running the game in an emulator. The AI will hang if the SID always returns the same number.
 
 ## Tools
 
@@ -113,31 +117,8 @@ Some notes regarding the above tools:
 
 ## Entry Point
 
-Archon initially launches via a basic program with a sys command. Running the program executes code that moves block of memory around. For readability, we will not implement this functionality and will instead start the reverse engineering effort when everything is residing in the final memory location.
+The PRG file is compressed. Running it executes a small BASIC program (`1986 SYS2088`) that calls a loader. The loader moves the file to the top of memory, decompresses it to the final memory locations and then starts the game at `$6100`. [unp64](https://github.com/ricardoquesada/unp64) identifies the compressor as `Cobra`, a modified version of the MC-Cracken Compressor.
 
-We will use a snapshot with a breakpoint at address $6129 (after resources are relocated out of graphic memory) and we will begin disassembly at $6100.
+The loader is not included in the source code. The code starts at `$6100`, which is the `entry` label in `main.asm`. The code from `$6100` to `$612B` is only run once. It sets the default game options, moves resources out of the graphics memory area (4400-4800 and 5000-6000) as this area is used for the screen and sprites, and configures the graphics and interrupts. The main game loop starts at `$612C`.
 
-Below is a brief synopsis of what is going on here:
-
-### Block 1: 0801 to 0827
-
-Basic program:
-1986 SYS2088
-
-### Block 2: 082B to 0858
-
-Moves the entire code from the current loaded location to 0x68f7 to 0xffff. The move routine uses the zero page registers 0x00ae/af which hold the end address of the last loaded file byte and copies backwards from there. Therefore the app will not work if the file is not the exact correct size.
-
-The code then copies 0x085f-0x095e to 0x0100-0x01ff and then executes 0x0100.
-
-### Block 3: 0100 to 01ff
-
-Some interesting logic lives here. All it does is move stuff around and performs copy logic. It takes the source code in 0x6a00 to 0xffff and moves it around to various memory locations.
-
-It then executes 6100.
-
-### Block 4: 6100 to 6128
-
-This is the main game loop.
-
-The logic first however moves resources out of the graphics memory area (4400-4800 and 5000-6000) as this area will be cleared and used for screen and sprite graphics.
+We used a snapshot with a breakpoint at `$6129` (after the resources are moved) so that everything is in the final memory location, and started the disassembly at `$6100`.

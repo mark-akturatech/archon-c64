@@ -5,8 +5,8 @@
 - Press `Q` will jump straight to options settings (skips icon walk on).
 - Press `F3`, `F5` - will jump straight to options settings and select that option.
 - Press `F7` will immediately start the game with default options (2 player, light first).
-- The intro has it's own character set (although only half a set). It is used to draw the EA and Free fall logos.
-- The music played during the into has special commands that cause the intro to advance to a different state at certain points in the music (eg animate the logo or display chase scene etc).
+- The intro has its own character set (although only half a set). It is used to draw the EA and Free fall logos.
+- The music played during the intro has special commands that cause the intro to advance to a different state at certain points in the music (eg animate the logo or display chase scene etc).
 
 ## Sprites
 
@@ -36,7 +36,7 @@
   ```
   The additional colors can be enabled by writing a `$00` to addresses `$6599` and `$65D0`.
 - You can draw a game if the last two icons challenge and both kill each other in battle.
-- You can stalemate a game if both players have 3 or less icons and a challenge hasn't occurred within 12 rounds.
+- You can stalemate a game if both players have 2 or less icons and a challenge hasn't occurred within 12 rounds.
 - Address `$8AFF` contains each initial icon for light and dark players. The icons are ordered light row 1, light row 2, etc and then dark row 1, dark row 2. So is VALKYRIE, ARCHER, GOLEM, KNIGHT, UNICORN, KNIGHT etc.
 The addresses use the icon offset. You can change these without any consequence. Eg modify so you have unicorns instead of Knights or 5 Golems.
   The icon offsets are defined below:
@@ -44,7 +44,7 @@ The addresses use the icon offset. You can change these without any consequence.
   UC, WZ, AR, GM, VK, DJ, PH, KN, BK, SR, MC, TL, SS, DG, BS, GB
   00, 01, 02, 03, 04, 05, 06, 07, 08, 09, 0A, 0B, 0C, 0D, 0E, 0F
   ```
-- The outro music (music played after the game has finished) just plays the first and last last pattern of the intro music.
+- The outro music (music played after the game has finished) just plays the first and last pattern of the intro music.
 
 ## Battle Arena
 
@@ -64,12 +64,12 @@ The addresses use the icon offset. You can change these without any consequence.
 - The speed of an icon's projectile is shown below (address `$8A8B`):
   ```
   UC, WZ, AR, GM, VK, DJ, PH, KN, BK, SR, MC, TL, SS, DG, BS, GB, AE, FE, EE, WE
-  07, 05, 04, 03, 03, 04, 40, 20, 07, 06, 03, 03, 00, 04, 40, 20, 04, 05, 03, 03
+  07, 05, 04, 03, 03, 05, 40, 20, 07, 06, 03, 03, 00, 04, 40, 20, 04, 05, 03, 03
   ```
   $20 is a non directional weapon; $40 is a transformative weapon (eg scream); $01-$07 is the speed of a projectile
   $00 is for shapeshifter as it inherits opponent speed.
   The addresses can be modified however high projectile speeds may skip too many pixels during each frame and the projectile could jump over the opponent.
-  This is a fun table to play with. You can modify a knight for example by changing to $0F and now the knight can throw it's sword really fast.
+  This is a fun table to play with. You can modify a knight for example by changing to $0F and now the knight can throw its sword really fast.
 - The icon attack recovery speed is shown below (address `$8AD7`):
   ```
   UC, WZ, AR, GM, VK, DJ, PH, KN, BK, SR, MC, TL, SS, DG, BS, GB, AE, FE, EE, WE
@@ -78,8 +78,8 @@ The addresses use the icon offset. You can change these without any consequence.
   The speed is the count of jiffies (1/60th second) to wait before the icon can attack again.
   The value can be changed without issue, however the wait time should be longer than it takes to fire across the screen.
   Setting a Knight to 01 makes it a pretty tough opponent.
-- Shape Shifters will assume the initial strength of the icon they are fighting. This means they don't really need to heal and have an advantage over pieces with damage. However, if a Shape Shifter challenges an elemental, the Shape Shifter will have a strength of 10, which is less than most elementals.
-- Pieces will receive an negative strength adjustment when defending the caster magic square based on the number of spells already cast by the spell caster. The caster magic square is the square that the spell caster initially starts the game on. I think the idea here is that the spell caster weakens the square as they cast spells, making the square harder to defend.
+- Shapeshifters will assume the initial strength of the icon they are fighting. This means they don't really need to heal and have an advantage over pieces with damage. However, if a Shapeshifter challenges an elemental, the Shapeshifter will have a strength of 10, which is less than most elementals.
+- Pieces will receive a negative strength adjustment when defending the caster magic square based on the number of spells already cast by the spell caster. The caster magic square is the square that the spell caster initially starts the game on. I think the idea here is that the spell caster weakens the square as they cast spells, making the square harder to defend.
 
 ## AI
 
@@ -90,13 +90,13 @@ The addresses use the icon offset. You can change these without any consequence.
   4. Teleport:
   5. Exchange: AI never selects exchange spell.
   6. Revive:
-    Dark: Phase must be in dark cycle and Dragon or Shapeshifter have been killed (Dragon has priority over Shapeshifter).
-    Light: Phase must be in light cycle and Djinni or Phoenix have been killed (Djinni has priority over Phoenix).
+    Dark: The spell caster must be next to an empty dark square (or varying square in the dark half of the phase cycle) and Dragon or Shapeshifter have been killed (Dragon has priority over Shapeshifter).
+    Light: The spell caster must be next to an empty light square (or varying square in the light half of the phase cycle) and Djinni or Phoenix have been killed (Djinni has priority over Phoenix).
   7. Heal:
 - The AI tries to occupy squares on the board based on a preference array stored at `$721F`. The higher the number, the more desirable the location. The table prefers occupation of the magic squares (caster squares have highest desirability) and then the middle area of the board. 
-- AI first calculates a defend score that is then adjusted by a challenge score. The play with with highest score is then selected. Adjusting `$6EBD` to a lower value will tune the AI to prefer defense over offense. A higher value will increase AI aggression.
+- AI first calculates a defend score that is then adjusted by a challenge score. The play with the highest score is then selected. Adjusting `$6EBD` to a lower value will tune the AI to prefer defense over offense. A higher value will increase AI aggression.
 
 ## Notes
 
 The following acronyms are used in the above tables:
- - UN=Unicorn, WZ=Wizard, AR=Archer, GM=Golem, VK=Valkyrie, DJ=Djinni, PH=Phoenix, KN=Knight, BK=Basilisk, SR=Sourceress, MC=Manticore, TL=Troll, SS=Shape Shifter, DG=Dragon, BS=Banshee, GB=Goblin, AE=Air Elemental, FE=Fire Elemental, EE=Earth Elemental, WE=Water Elemental
+ - UN=Unicorn, WZ=Wizard, AR=Archer, GM=Golem, VK=Valkyrie, DJ=Djinni, PH=Phoenix, KN=Knight, BK=Basilisk, SR=Sorceress, MC=Manticore, TL=Troll, SS=Shapeshifter, DG=Dragon, BS=Banshee, GB=Goblin, AE=Air Elemental, FE=Fire Elemental, EE=Earth Elemental, WE=Water Elemental

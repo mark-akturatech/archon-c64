@@ -17,10 +17,10 @@
 // Bank 1 - configuration: %10; memory offset: $4000
 // Bank 2 - configuration: %01; memory offset: $8000
 // Bank 3 - configuration: %00; memory offset: $C000
-.const videoBank = 1;
-.const VICBANK = videoBankCode.get(videoBank)
-.const VICMEM = videoBankAddress.get(videoBank)
-.const VICGOFF = videoBankGrphMemOffset.get(videoBank);
+.const VIDEO_BANK = 1
+.const VICBANK = videoBankCode.get(VIDEO_BANK)
+.const VICMEM = videoBankAddress.get(VIDEO_BANK)
+.const VICGOFF = videoBankGrphMemOffset.get(VIDEO_BANK)
 
 // Derive applications specific video bank constants
 .const CHRMEM1 = VICMEM+$0000  // start of character set memory for intro (half set only)
@@ -33,7 +33,7 @@
 // Memory Addresses
 
 // Processor
-.const R6510    = $01   // Processort port
+.const R6510    = $01   // Processor port
 .const VARTAB   = $2D   // Used for zero page loops
 .const ARYTAB   = $2F   // Used for zero page loops
 .const STREND   = $31   // Used for zero page loops
@@ -76,7 +76,7 @@
 .const VMCSB    = $D018 // VIC Memory Control Register
 .const VICIRQ   = $D019 // VIC Interrupt Flag Register
 .const IRQMASK  = $D01A // IRQ Mask Register
-.const SPMC     = $D01C // Sprite multi-colour select
+.const SPMC     = $D01C // Sprite multicolor select
 .const XXPAND   = $D01D // Sprite X horizontal expand
 .const SPSPCL   = $D01E // Sprite to Sprite Collision Register
 .const SPBGCL   = $D01F // Sprite to Foreground Collision Register
@@ -116,6 +116,5 @@
 .const CI2PRA   = $DD00 // Port A access
 .const C2DDRA   = $DD02 // Port A direction
 
-// Kernel
+// KERNAL
 .const STOP     = $FFE1 // Check the STOP key
-

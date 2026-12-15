@@ -16,14 +16,14 @@
 test_magic_square_selected:
     tya
     pha
-    lda #(FLAG_ENABLE/2) // Default to no action - used $40 here so can do quick asl to turn in to $80 (flag_enable)
+    lda #(FLAG_ENABLE/2) // Default to no action - used $40 here so can do quick asl to turn into $80 (flag_enable)
     sta game.flag__is_destination_valid
     ldy #(BOARD_NUM_MAGIC_SQUARES-1) // 0 offset
 !loop:
-    lda board.data__magic_square_col_list,y
+    lda board.data__magic_square_row_list,y
     cmp idx__board_row
     bne !next+
-    lda board.data__magic_square_row_list,y
+    lda board.data__magic_square_col_list,y
     cmp idx__board_col
     beq !selected+
 !next:
@@ -64,7 +64,7 @@ select_spell_from_list:
 !next:
     // End spell selection if no spells left.
     jsr count_used_spells
-    lda data__used_spell_count
+    lda cnt__used_spells
     cmp #NUM_SPELLS // All spells used?
     bcc !next+
     lda #STRING_NO_SPELLS
@@ -80,7 +80,7 @@ select_spell_from_list:
     sty private.data__curr_spell_id
     jsr board.clear_text_area
     ldy private.data__curr_spell_id
-    lda private.ptr__spell_string_id_list,y
+    lda data__spell_string_id_list,y
     ldx #$0A
     jsr board.write_text
     ldy private.data__curr_spell_id
@@ -94,14 +94,14 @@ select_spell_from_list:
     asl
     tay
     lda private.ptr__spell_cast_fn_list,y
-    sta private.prt__spell_fn
+    sta private.ptr__spell_fn
     lda private.ptr__spell_cast_fn_list+1,y
-    sta private.prt__spell_fn+1
-    jmp (private.prt__spell_fn)
+    sta private.ptr__spell_fn+1
+    jmp (private.ptr__spell_fn)
     //
 // 6828
 cancel_spell_selection:
-    jsr private.end_spell_selection
+    jsr end_spell_selection
     jsr board.clear_text_area
     pla // End turn
     pla
@@ -112,26 +112,105 @@ cancel_spell_selection:
 // Requires:
 // - Y: is 0 for light player and 7 for dark player.
 // Sets:
-// - `data__used_spell_count`: Number of used spells.
+// - `cnt__used_spells`: Number of used spells.
 // Preserves:
 // - X
 count_used_spells:
     txa
     pha
     lda #$00
-    sta data__used_spell_count
+    sta cnt__used_spells
     ldx #NUM_SPELLS
 !loop:
     lda data__light_used_spells_list,y
     cmp #SPELL_USED
     bne !next+
-    inc data__used_spell_count
+    inc cnt__used_spells
 !next:
     iny
     dex
     bne !loop-
     pla
     tax
+    rts
+
+// 7912
+// Checks if any of the squares surrounding the current square is empty and non-magical.
+// Requires:
+// - `board.data__curr_icon_row`: row of source square
+// - `board.data__curr_icon_col`: column of source square
+// Sets:
+// - `flag__is_valid_square`: #$80 if one or more surrounding squares are empty and non-magical
+// - `data__surrounding_square_row_list`: Contains an array of rows for all 9 squares (including source)
+// - `data__surrounding_square_col_list`: Contains an array of columns for all 9 squares (including source)
+check_empty_non_magic_surrounding_square:
+    lda #(FLAG_ENABLE/2) // Default to no action - used $40 here so can do quick asl to turn into $80 (flag_enable)
+    sta private.flag__is_valid_square
+    jsr board.surrounding_squares_coords
+    ldx #$08 // Number of surrounding squares (and current square)
+!loop:
+    // Test if surrounding square is occupied or is a magic square. If so, test the next square. Set ENABLE flag and
+    // exit as soon as an empty/non-magic square is found.
+    lda board.data__surrounding_square_row_list,x
+    bmi !next+
+    cmp #$09 // Only test rows 0-8
+    bcs !next+
+    tay
+    sty idx__board_row
+    lda board.data__surrounding_square_col_list,x
+    bmi !next+
+    cmp #$09 // Only test columns 0-8
+    bcs !next+
+    sta idx__board_col
+    jsr game.get_square_occupancy
+    bpl !next+
+    jsr test_magic_square_selected
+    lda game.flag__is_destination_valid
+    bmi !next+
+    // Empty non-magical square found.
+    lda game.flag__is_light_turn
+    cmp game.data__ai_player_ctl
+    beq !check_ai_square+
+    asl private.flag__is_valid_square
+    rts
+    // Used when the AI is selecting a spell. Check if the color of the square suits the AI and if so, select the revive
+    // spell if one of the two strongest pieces is dead.
+!check_ai_square:
+    ldy idx__board_row
+    lda board.ptr__color_row_offset_lo_list,y
+    sta FREEZP
+    lda board.ptr__color_row_offset_hi_list,y
+    sta FREEZP+1
+    ldy idx__board_col
+    lda (FREEZP),y
+    beq !dark_square+
+    bpl !light_square+
+    // Varying square color.
+    lda game.data__phase_cycle_board
+    cmp #(PHASE_CYCLE_LENGTH/2+1)
+    bcc !dark_square+
+!light_square:
+    lda game.data__ai_player_ctl
+    bmi !next+
+    bpl !revive_light+
+!dark_square:
+    lda game.data__ai_player_ctl
+    bmi !revive_dark+
+!next:
+    dex
+    bpl !loop-
+    rts
+!revive_light:
+    ldy #DJINNI
+    jsr private.check_ai_revive_piece
+    ldy #PHOENIX
+    jsr private.check_ai_revive_piece
+    rts
+!revive_dark:
+    ldy #DRAGON
+    jsr private.check_ai_revive_piece
+    ldy #SHAPESHIFTER
+    jsr private.check_ai_revive_piece
     rts
 
 // 87BC
@@ -147,9 +226,9 @@ spell_select:
     asl
     tax
     lda private.ptr__spell_action_fn_list,x
-    sta private.prt__spell_fn
+    sta private.ptr__spell_fn
     lda private.ptr__spell_action_fn_list+1,x
-    sta private.prt__spell_fn+1
+    sta private.ptr__spell_fn+1
     pla
     pha
     bpl !check_valid+
@@ -158,10 +237,10 @@ spell_select:
     // Move icon to destination after selection completed.
     // `game.data__icon_moves` will contain either a:
     // - 00: means return immediately after selection (eg heal spell)
-    // - 8F: means icon can be placed anwwhere on the board and will be moved in to that location (eg exchange spell).
+    // - 8F: means icon can be placed anywhere on the board and will be moved into that location (eg exchange spell).
     //       This will use the fly action (eg $80 means fly and $0F means move up to 15 squares).
-    // - CF: means icon can be placed anwwhere on the board and will be transported to that location (eg transport
-    //       spell). This will use the transport animation (eg $80 means fly, $40 means transport and $0f means move up
+    // - CF: means icon can be placed anywhere on the board and will be transported to that location (eg transport
+    //       spell). This will use the transport animation (eg $80 means fly, $40 means transport and $0F means move up
     //       to 15 squares).
 !check_valid:
     lda board.data__curr_board_row
@@ -172,7 +251,7 @@ spell_select:
     lda game.flag__is_destination_valid
     bmi !abort+
 !next:
-    jmp (private.prt__spell_fn)
+    jmp (private.ptr__spell_fn)
 !abort:
     pla
     lsr game.flag__is_destination_valid // Invalid selection
@@ -187,8 +266,8 @@ spell_select:
     // Requires:
     // - `game.data__player_offset`: Current player (0 for light, 1 for dark).
     // Sets:
-    // - `CURLIN`: Pointer to spell used array (one byte for each spell type). See `data__light_used_spells_list` for order
-    //   of bytes.
+    // - `CURLIN`: Pointer to spell used array (one byte for each spell type). See `data__light_used_spells_list` for
+    //   order of bytes.
     // Preserves:
     // - X
     config_used_spell_ptr:
@@ -201,395 +280,456 @@ spell_select:
         sta CURLIN+1
         rts
 
-    // 6843
-    spell_select_teleport:
-        lda #STRING_TELEPORT_WHICH
-        sta game.flag__is_new_square_selected
-        jsr game.display_message
-        lda #$00 // Immediately return after selection (ie don't allow selected icon to be moved)
-        sta game.data__icon_moves
-        lda #ACTION_SELECT_FREE_PLAYER_ICON
-        jsr spell_select_destination
-        //
-        lda game.data__ai_player_ctl
-        cmp game.flag__is_light_turn
-        bne !next+
-        // 685D  AD 6E BE   lda WBE6E // TODO
-        // 6860  8D 51 BD   sta WBD51
-        // 6863  AD 5C BE   lda WBE5C
-        // 6866  8D 50 BD   sta WBD50
-        jsr ai.select_teleport_destination
-        jmp !skip+
-    !next:
-        lda #STRING_TELEPORT_WHERE
-        sta game.flag__is_new_square_selected
-        jsr game.display_message
-    !skip:
-        ldy board.data__curr_board_row
-        sty board.data__curr_icon_row
-        lda board.data__curr_board_col
-        sta board.data__curr_icon_col
-        lda #(ICON_CAN_FLY+ICON_CAN_CAST+$0F) // Allow selected icon to move anywhere usin the teleport animation
-        sta game.data__icon_moves
-        lda #ACTION_SELECT_SQUARE
-        jsr spell_select_destination
-        //
-        ldx #BOARD_EMPTY_SQUARE
-        ldy board.data__curr_icon_row
-        lda board.data__curr_icon_col
-        jsr set_occupied_square
-        rts
+}
 
-    // 6899
-    spell_select_heal:
-        lda #STRING_HEAL_WHICH
-        sta game.flag__is_new_square_selected
-        jsr game.display_message
-        lda #$00 // Immediately return after selection (ie don't allow selected icon to be moved)
-        sta game.data__icon_moves
-        lda #ACTION_SELECT_PLAYER_ICON
-        jsr spell_select_destination
-        ldx common.param__icon_type_list
-        ldy board.data__piece_icon_offset_list,x
-        lda game.data__icon_strength_list,y
-        sta game.data__piece_strength_list,x
-        lda #STRING_SPELL_DONE
+//---------------------------------------------------------------------------------------------------------------------
+// Spell routines. These are called after a spell is selected by the player or the AI.
 
-    // 68B9
-    end_spell_selection:
-        sta game.flag__is_new_square_selected
-        jsr game.display_message
-        ldx #(2*JIFFIES_PER_SECOND)
-        jsr common.wait_for_jiffy
-        rts
+// 6843
+spell_select_teleport:
+    lda #STRING_TELEPORT_WHICH
+    sta game.flag__is_new_square_selected
+    jsr game.display_message
 
-    // 68C5
-    spell_select_shift_time:
-        lda game.flag__is_phase_towards_dark
-        eor #$FF
-        sta game.flag__is_phase_towards_dark
-        lda #STRING_REVERED_TIME
-        bpl end_spell_selection
+// 684B
+// Entry point used by the AI. The player message is not displayed.
+select_teleport_icon:
+    lda #$00 // Immediately return after selection (ie don't allow selected icon to be moved)
+    sta game.data__icon_moves
+    lda #ACTION_SELECT_FREE_PLAYER_ICON
+    jsr private.spell_select_destination
+    //
+    lda game.data__ai_player_ctl
+    cmp game.flag__is_light_turn
+    bne !next+
+    jsr ai.set_teleport_destination
+    jmp !skip+
+!next:
+    lda #STRING_TELEPORT_WHERE
+    sta game.flag__is_new_square_selected
+    jsr game.display_message
+!skip:
+    ldy board.data__curr_board_row
+    sty board.data__curr_icon_row
+    lda board.data__curr_board_col
+    sta board.data__curr_icon_col
+    lda #(ICON_CAN_FLY+ICON_CAN_CAST+$0F) // Allow selected icon to move anywhere using the teleport animation
+    sta game.data__icon_moves
+    lda #ACTION_SELECT_SQUARE
+    jsr private.spell_select_destination
+    //
+    ldx #BOARD_EMPTY_SQUARE
+    ldy board.data__curr_icon_row
+    lda board.data__curr_icon_col
+    jsr private.set_occupied_square
+    rts
 
-    // 68D1
-    spell_select_exchange:
-        lda #STRING_TRANSPOSE_WHICH
-        sta game.flag__is_new_square_selected
-        jsr game.display_message
-        lda #FLAG_ENABLE_FF // Clear selected icon
-        sta common.param__icon_type_list
-        lda #$00
-        sta game.data__icon_moves
-        lda #ACTION_SELECT_ICON
-        jsr spell_select_destination
-        //
-        lda board.data__curr_board_row
-        sta board.data__curr_icon_row
-        lda board.data__curr_board_col
-        sta board.data__curr_icon_col
-        lda common.param__icon_type_list
-        sta data__exchange_source_icon // First selected icon
-        lda #STRING_EXCHANGE_WHICH
-        sta game.flag__is_new_square_selected
-        jsr game.display_message
-        lda #ACTION_SELECT_ICON
-        jsr spell_select_destination
-        //
-        jsr board.clear_text_area
-        // Swap icons.
-        ldx #BOARD_EMPTY_SQUARE
-        ldy board.data__curr_board_row
-        lda board.data__curr_board_col
-        jsr set_occupied_square
-        lda board.data__curr_icon_col
-        ldy board.data__curr_icon_row
-        jsr set_occupied_square
-        jsr board.draw_board
-        ldx #(0.75*JIFFIES_PER_SECOND)
-        jsr common.wait_for_jiffy
-        ldx common.param__icon_type_list
-        ldy board.data__curr_icon_row
-        lda board.data__curr_icon_col
-        jsr set_occupied_square
-        ldx data__exchange_source_icon
-        ldy board.data__curr_board_row
-        lda board.data__curr_board_col
-        jsr set_occupied_square
-        rts
+// 6899
+spell_select_heal:
+    lda #STRING_HEAL_WHICH
+    sta game.flag__is_new_square_selected
+    jsr game.display_message
 
-    // 6AFE
-    spell_select_elemental:
-        // Check if there are any enemy icons located on non-magic squares. If not, the spell will be wasted and an alert
-        // shown. The check is a bit rough - it starts at occupancy location 80 ($50) which is the last square on the board
-        // (0 offset) and works backwards. An array of magic square locations is stored in
-        // `game.data__magic_square_offset_list`. If the counter is decremented to the magic square location, the next
-        // magic square is stored and the occupancy check is skipped. This repeats until all squares have been checked.
-        // The loop exits as soon as an enemy piece is detected. If we check all squares (with magic squares skipped) and
-        // no enemey piece is found, then we show a spell wasted message.
-        ldx #(BOARD_SIZE-1) // 0 offset
-        ldy #(BOARD_NUM_MAGIC_SQUARES-1) // 0 offset
-        lda game.data__magic_square_offset_list+4
-        sta data__temp_storage
-    !loop:
-        cpx data__temp_storage // Up to next magic square?
-        bne !next+
-        dey
-        bmi !check_next+ // No more magic squares
-        // Store next magic square location.
-        lda game.data__magic_square_offset_list,y
-        sta data__temp_storage
-        jmp !check_next+
-    !next:
-        // Check if square has opposing player icon
-        lda board.data__square_occupancy_list,x
-        bmi !check_next+ // No icon
-        cmp #MANTICORE // First dark player icon id
-        php
-        lda game.flag__is_light_turn
-        bpl !next+
-        plp
-        bcc !allow+
-        bcs !check_next+
-    !next:
-        plp
-        bcs !allow+
-    !check_next:
-        dex
-        bpl !loop-
-        // All opposing icons on charmed squares. Spell wasted. Display warning message.
-        lda #STRING_CHARMED_PROOF
-        ldx #NUM_SCREEN_COLUMNS
-        jsr board.write_text
-        jmp spell_complete
-        //
-    !allow:
-        // Set elemental starting position.
-        lda #$FE // 2 columns to the left of board for light player
-        ldx game.data__player_offset
-        beq !next+
-        lda #$0A // Or 2 columns to the right of board for dark player
-    !next:
-        sta board.data__curr_board_col
-        lda #$04 // Middle row
-        sta board.data__curr_board_row
-    !loop:
-        // Create random elemental type.
-        lda RANDOM
-        and #$03 // 0-3 random number (choose one of 4 elementals)
-        cmp private.data__used_elemental_id // Ensures both players generate a different elemental
-        beq !loop-
-        sta private.data__used_elemental_id
-        pha
-        clc
-        adc #AIR_ELEMENTAL // Elemental ID
-        tax
-        stx common.param__icon_type_list
-        ldy board.data__piece_icon_offset_list,x
-        sty common.param__icon_offset_list
-        lda game.data__icon_strength_list,y
-        sta game.data__piece_strength_list,x
-        // Display elemental type.
-        jsr board.clear_text_area
-        pla
-        clc
-        adc #STRING_AIR
-        ldx #$00
-        stx SP1Y
-        jsr board.write_text
-        lda #STRING_ELEMENT_APPEARS
-        jsr board.write_text
-        // Configure sprite and sound.
-        ldx #$00
-        stx game.flag__is_moving_icon
-        jsr board.get_sound_for_icon
-        lda board.data__curr_board_col
-        ldy board.data__curr_board_row
-        jsr board.convert_coord_sprite_pos
-        jsr common.initialize_sprite
-        lda #BYTES_PER_ICON_SPRITE
-        sta common.param__sprite_source_len
-        jsr common.add_sprite_set_to_graphics
-        lda game.data__player_offset
-        beq !next+
-        lda #LEFT_FACING_ICON_FRAME
-    !next:
-        sta common.param__icon_sprite_source_frame_list
-        jsr board.set_icon_sprite_location
-        //
-        lda game.data__ai_player_ctl
-        cmp game.flag__is_light_turn
-        beq !next+
-        lda #STRING_SEND_WHERE
-        sta game.flag__is_new_square_selected
-        sta flag__is_new_square_selected
-        jsr game.display_message
-    !next:
-        lda common.param__icon_offset_list
-        cmp #EARTH_ELEMENTAL_OFFSET
-        bne !next+
-        lda #ICON_SLOW_SPEED
-        sta game.data__icon_speed
-    !next:
-        lda #(ICON_CAN_FLY+$0F)
-        sta game.data__icon_moves
-        lda #ACTION_SELECT_CHALLENGE_ICON
-        jsr spell_select_destination
-        rts
+// 68A1
+// Entry point used by the AI. The player message is not displayed.
+select_heal_icon:
+    lda #$00 // Immediately return after selection (ie don't allow selected icon to be moved)
+    sta game.data__icon_moves
+    lda #ACTION_SELECT_PLAYER_ICON
+    jsr private.spell_select_destination
+    ldx common.param__icon_type_list
+    ldy board.data__piece_icon_offset_list,x
+    lda game.data__icon_strength_list,y
+    sta game.data__piece_strength_list,x
+    lda #STRING_SPELL_DONE
 
-    // 693F
-    spell_select_revive:
-        jsr check_empty_non_magic_surrounding_square
-        lda flag__is_valid_square
-        bmi !next+
-        // No empty non-magical squares surrounding the spell caster.
-        lda #STRING_NO_CHARMED
-    !return:
-        ldx #$00
-        jsr board.write_text
-        jmp spell_complete
-    !next:
-        ldx #$00
-        stx data__dead_icon_count
-        cpx game.data__player_offset
-        beq !next+
-        ldx #BOARD_NUM_PLAYER_PIECES // Set offset for player icon strength and type (0=light, 18=dark)
-    !next:
-        // Clear dead icon list.
-        .const MAX_NUM_DEAD_ICONS = $08
-        ldy #(MAX_NUM_DEAD_ICONS-1) // 0 offset
-        lda #DEAD_ICON_SLOT_UNUSED
-    !loop:
-        sta data__dead_icon_offset_list,y
-        dey
-        bpl !loop-
-        // Populate dead icon list.
-        lda #BOARD_NUM_PLAYER_PIECES
-        sta data__temp_storage
-    !loop:
-        lda game.data__piece_strength_list,x
-        bne !next+
-        lda board.data__piece_icon_offset_list,x
-        // Check if icon type is already in the list (eg 2 of the same type may have been killed).
-        ldy data__dead_icon_count
-    !dead_check_loop:
-        cmp data__dead_icon_offset_list,y
-        beq !next+
-        dey
-        bpl !dead_check_loop-
-        // Store the dead icon in the list.
-        ldy data__dead_icon_count
-        sta data__dead_icon_offset_list,y
-        txa
-        sta data__dead_icon_type_list,y
-        iny
-        sty data__dead_icon_count
-        cpy #$08 // Dead icon list full?
-        beq !next++
-    !next:
-        inx
-        dec data__temp_storage
-        bne !loop-
-    !next:
-        lda data__dead_icon_count
-        bne !next+
-        // Display error if no icons have been killed.
-        lda #STRING_ICONS_ALL_ALIVE
-        jmp !return-
-        //
-    !next:
-        // Set screen and color memory pointers for displaying the dead icon list.
-        lda #(NUM_SCREEN_COLUMNS*3)
-        ldy game.flag__is_light_turn
-        bpl !next+
-        lda #<(SCNMEM+(NUM_SCREEN_COLUMNS*3+NUM_SCREEN_COLUMNS-4))
-    !next:
-        sta FREEZP+2 // Screen memory pointer
-        sta VARPNT // Color memory pointer
-        sta data__screen_mem_offset
-        lda #>SCNMEM
-        sta FREEZP+3
-        lda #>COLRAM
-        sta VARPNT+1
-        // Display the dead icons.
-        lda #$00
-        sta idx__dead_icon
-    !loop:
-        ldy idx__dead_icon
-        lda data__dead_icon_offset_list,y
-        pha
-        asl
-        asl
-        sta data__temp_storage
-        pla
-        asl
-        clc
-        adc data__temp_storage
-        sta data__temp_storage
-        jsr display_dead_icon
-        inc idx__dead_icon
-        lda idx__dead_icon
-        cmp data__dead_icon_count
-        bcc !loop-
-        // Calculate starting position and display the selection square.
-        lda #$FE // 2 columns to the left of board for light player
-        ldx game.data__player_offset
-        beq !next+
-        lda #$0A // Or 2 columns to the right of board for dark player
-    !next:
-        sta board.data__curr_board_col
-        ldy #$08
-        sty board.data__curr_board_row
-        ldx #$04
-        jsr board.convert_coord_sprite_pos
-        sec
-        sbc #$02
-        sta board.data__sprite_curr_x_pos_list+1
-        tya
-        sec
-        sbc #$01
-        sta board.data__sprite_curr_y_pos_list+1
-        jsr board.set_icon_sprite_location
-        // Allow user to select a dead icon.
-        lda #STRING_REVIVE_WHICH
-        sta game.flag__is_new_square_selected
-        jsr game.display_message
-        lda #$00
-        sta game.data__icon_moves
-        lda #ACTION_SELECT_REVIVE_ICON
-        jsr spell_select_destination
-        // Display selected icon sprite and allow user to select the destination.
-        lda board.data__curr_board_col
-        ldy board.data__curr_board_row
-        ldx #$00
-        jsr board.convert_coord_sprite_pos
-        ldy board.data__curr_board_row
-        lda data__dead_icon_offset_list,y
-        sta common.param__icon_offset_list
-        lda data__dead_icon_type_list,y
-        sta common.param__icon_type_list
-        tax
-        lda #STRING_CHARMED_WHERE
-        sta game.flag__is_new_square_selected
-        sta flag__is_new_square_selected
-        jsr game.display_message
-        ldy common.param__icon_offset_list
-        lda game.data__icon_strength_list,y
-        sta game.data__piece_strength_list,x // Restore icon health
-        ldx #$00
-        stx game.flag__is_moving_icon
-        jsr board.get_sound_for_icon
-        jsr common.initialize_sprite
-        jsr common.add_sprite_set_to_graphics
-        jsr board.set_icon_sprite_location
-        jsr clear_dead_icons_from_screen
-        lda #(ICON_CAN_FLY+$0F)
-        sta game.data__icon_moves
-        lda #ACTION_SELECT_CHARMED_SQUARE
-        jsr spell_select_destination
-        rts
+// 68B9
+end_spell_selection:
+    sta game.flag__is_new_square_selected
+    jsr game.display_message
+    ldx #(2*JIFFIES_PER_SECOND)
+    jsr common.wait_for_jiffy
+    rts
 
+// 68C5
+spell_select_shift_time:
+    lda game.flag__is_phase_towards_dark
+    eor #$FF
+    sta game.flag__is_phase_towards_dark
+    lda #STRING_REVERSED_TIME
+    bpl end_spell_selection
+
+// 68D1
+spell_select_exchange:
+    lda #STRING_TRANSPOSE_WHICH
+    sta game.flag__is_new_square_selected
+    jsr game.display_message
+    lda #FLAG_ENABLE_FF // Clear selected icon
+    sta common.param__icon_type_list
+    lda #$00
+    sta game.data__icon_moves
+    lda #ACTION_SELECT_ICON
+    jsr private.spell_select_destination
+    //
+    lda board.data__curr_board_row
+    sta board.data__curr_icon_row
+    lda board.data__curr_board_col
+    sta board.data__curr_icon_col
+    lda common.param__icon_type_list
+    sta private.data__exchange_source_icon // First selected icon
+    lda #STRING_EXCHANGE_WHICH
+    sta game.flag__is_new_square_selected
+    jsr game.display_message
+    lda #ACTION_SELECT_ICON
+    jsr private.spell_select_destination
+    //
+    jsr board.clear_text_area
+    // Swap icons.
+    ldx #BOARD_EMPTY_SQUARE
+    ldy board.data__curr_board_row
+    lda board.data__curr_board_col
+    jsr private.set_occupied_square
+    lda board.data__curr_icon_col
+    ldy board.data__curr_icon_row
+    jsr private.set_occupied_square
+    jsr board.draw_board
+    ldx #(0.75*JIFFIES_PER_SECOND)
+    jsr common.wait_for_jiffy
+    ldx common.param__icon_type_list
+    ldy board.data__curr_icon_row
+    lda board.data__curr_icon_col
+    jsr private.set_occupied_square
+    ldx private.data__exchange_source_icon
+    ldy board.data__curr_board_row
+    lda board.data__curr_board_col
+    jsr private.set_occupied_square
+    rts
+
+// 6AFE
+spell_select_elemental:
+    // Check if there are any enemy icons located on non-magic squares. If not, the spell will be wasted and
+    // an alert shown. The check is a bit rough - it starts at occupancy location 80 ($50) which is the last square
+    // on the board (0 offset) and works backwards. An array of magic square locations is stored in
+    // `game.data__magic_square_offset_list`. If the counter is decremented to the magic square location, the next
+    // magic square is stored and the occupancy check is skipped. This repeats until all squares have been checked.
+    // The loop exits as soon as an enemy piece is detected. If we check all squares (with magic squares skipped)
+    // and no enemy piece is found, then we show a spell wasted message.
+    ldx #(BOARD_SIZE-1) // 0 offset
+    ldy #(BOARD_NUM_MAGIC_SQUARES-1) // 0 offset
+    lda game.data__magic_square_offset_list+4
+    sta private.temp__storage
+!loop:
+    cpx private.temp__storage // Up to next magic square?
+    bne !next+
+    dey
+    bmi !check_next+ // No more magic squares
+    // Store next magic square location.
+    lda game.data__magic_square_offset_list,y
+    sta private.temp__storage
+    jmp !check_next+
+!next:
+    // Check if square has opposing player icon
+    lda board.data__square_occupancy_list,x
+    bmi !check_next+ // No icon
+    cmp #MANTICORE // First dark player icon id
+    php
+    lda game.flag__is_light_turn
+    bpl !next+
+    plp
+    bcc !allow+
+    bcs !check_next+
+!next:
+    plp
+    bcs !allow+
+!check_next:
+    dex
+    bpl !loop-
+    // All opposing icons on charmed squares. Spell wasted. Display warning message.
+    lda #STRING_CHARMED_PROOF
+    ldx #NUM_SCREEN_COLUMNS
+    jsr board.write_text
+    jmp private.spell_complete
+
+// 6B3B
+// Entry point used by the AI. The AI has already selected an opponent that isn't on a magic square.
+summon_elemental:
+!allow:
+    // Set elemental starting position.
+    lda #$FE // 2 columns to the left of board for light player
+    ldx game.data__player_offset
+    beq !next+
+    lda #$0A // Or 2 columns to the right of board for dark player
+!next:
+    sta board.data__curr_board_col
+    lda #$04 // Middle row
+    sta board.data__curr_board_row
+!loop:
+    // Create random elemental type.
+    lda RANDOM
+    and #$03 // 0-3 random number (choose one of 4 elementals)
+    cmp private.data__used_elemental_id // Ensures both players generate a different elemental
+    beq !loop-
+    sta private.data__used_elemental_id
+    pha
+    clc
+    adc #AIR_ELEMENTAL // Elemental ID
+    tax
+    stx common.param__icon_type_list
+    ldy board.data__piece_icon_offset_list,x
+    sty common.param__icon_offset_list
+    lda game.data__icon_strength_list,y
+    sta game.data__piece_strength_list,x
+    // Display elemental type.
+    jsr board.clear_text_area
+    pla
+    clc
+    adc #STRING_AIR
+    ldx #$00
+    stx SP1Y
+    jsr board.write_text
+    lda #STRING_ELEMENT_APPEARS
+    jsr board.write_text
+    // Configure sprite and sound.
+    ldx #$00
+    stx game.flag__is_moving_icon
+    jsr board.get_sound_for_icon
+    lda board.data__curr_board_col
+    ldy board.data__curr_board_row
+    jsr board.convert_coord_sprite_pos
+    jsr common.initialize_sprite
+    lda #BYTES_PER_ICON_SPRITE
+    sta common.param__sprite_source_len
+    jsr common.add_sprite_set_to_graphics
+    lda game.data__player_offset
+    beq !next+
+    lda #LEFT_FACING_ICON_FRAME
+!next:
+    sta common.param__icon_sprite_source_frame_list
+    jsr board.set_icon_sprite_location
+    //
+    lda game.data__ai_player_ctl
+    cmp game.flag__is_light_turn
+    beq !next+
+    lda #STRING_SEND_WHERE
+    sta game.flag__is_new_square_selected
+    sta private.temp__message_id
+    jsr game.display_message
+!next:
+    lda common.param__icon_offset_list
+    cmp #EARTH_ELEMENTAL_OFFSET
+    bne !next+
+    lda #ICON_SLOW_SPEED
+    sta game.data__icon_speed_list
+!next:
+    lda #(ICON_CAN_FLY+$0F)
+    sta game.data__icon_moves
+    lda #ACTION_SELECT_CHALLENGE_ICON
+    jsr private.spell_select_destination
+    rts
+
+// 693F
+spell_select_revive:
+    jsr check_empty_non_magic_surrounding_square
+    lda private.flag__is_valid_square
+    bmi !next+
+    // No empty non-magical squares surrounding the spell caster.
+    lda #STRING_NO_CHARMED
+!return:
+    ldx #$00
+    jsr board.write_text
+    jmp private.spell_complete
+!next:
+    ldx #$00
+    stx private.cnt__dead_icons
+    cpx game.data__player_offset
+    beq !next+
+    ldx #BOARD_NUM_PLAYER_PIECES // Set offset for player icon strength and type (0=light, 18=dark)
+!next:
+    // Clear dead icon list.
+    .const MAX_NUM_DEAD_ICONS = $08
+    ldy #(MAX_NUM_DEAD_ICONS-1) // 0 offset
+    lda #DEAD_ICON_SLOT_UNUSED
+!loop:
+    sta private.data__dead_icon_offset_list,y
+    dey
+    bpl !loop-
+    // Populate dead icon list.
+    lda #BOARD_NUM_PLAYER_PIECES
+    sta private.temp__storage
+!loop:
+    lda game.data__piece_strength_list,x
+    bne !next+
+    lda board.data__piece_icon_offset_list,x
+    // Check if icon type is already in the list (eg 2 of the same type may have been killed).
+    ldy private.cnt__dead_icons
+!dead_check_loop:
+    cmp private.data__dead_icon_offset_list,y
+    beq !next+
+    dey
+    bpl !dead_check_loop-
+    // Store the dead icon in the list.
+    ldy private.cnt__dead_icons
+    sta private.data__dead_icon_offset_list,y
+    txa
+    sta private.data__dead_icon_type_list,y
+    iny
+    sty private.cnt__dead_icons
+    cpy #$08 // Dead icon list full?
+    beq !list_full+
+!next:
+    inx
+    dec private.temp__storage
+    bne !loop-
+!list_full:
+    lda private.cnt__dead_icons
+    bne !next+
+    // Display error if no icons have been killed.
+    lda #STRING_ICONS_ALL_ALIVE
+    jmp !return-
+    //
+!next:
+    // Set screen and color memory pointers for displaying the dead icon list.
+    lda #(NUM_SCREEN_COLUMNS*3)
+    ldy game.flag__is_light_turn
+    bpl !next+
+    lda #<(SCNMEM+(NUM_SCREEN_COLUMNS*3+NUM_SCREEN_COLUMNS-4))
+!next:
+    sta FREEZP+2 // Screen memory pointer
+    sta VARPNT // Color memory pointer
+    sta private.data__screen_mem_offset
+    lda #>SCNMEM
+    sta FREEZP+3
+    lda #>COLRAM
+    sta VARPNT+1
+    // Display the dead icons.
+    lda #$00
+    sta private.idx__dead_icon
+!loop:
+    ldy private.idx__dead_icon
+    lda private.data__dead_icon_offset_list,y
+    pha
+    asl
+    asl
+    sta private.temp__storage
+    pla
+    asl
+    clc
+    adc private.temp__storage
+    sta private.temp__storage
+    jsr private.display_dead_icon
+    inc private.idx__dead_icon
+    lda private.idx__dead_icon
+    cmp private.cnt__dead_icons
+    bcc !loop-
+    // Calculate starting position and display the selection square.
+    lda #$FE // 2 columns to the left of board for light player
+    ldx game.data__player_offset
+    beq !next+
+    lda #$0A // Or 2 columns to the right of board for dark player
+!next:
+    sta board.data__curr_board_col
+    ldy #$08
+    sty board.data__curr_board_row
+    ldx #$04
+    jsr board.convert_coord_sprite_pos
+    sec
+    sbc #$02
+    sta board.data__sprite_curr_x_pos_list+1
+    tya
+    sec
+    sbc #$01
+    sta board.data__sprite_curr_y_pos_list+1
+    jsr board.set_icon_sprite_location
+    // Allow user to select a dead icon.
+    lda #STRING_REVIVE_WHICH
+    sta game.flag__is_new_square_selected
+    jsr game.display_message
+    lda #$00
+    sta game.data__icon_moves
+    lda #ACTION_SELECT_REVIVE_ICON
+    jsr private.spell_select_destination
+    // Display selected icon sprite and allow user to select the destination.
+    lda board.data__curr_board_col
+    ldy board.data__curr_board_row
+    ldx #$00
+    jsr board.convert_coord_sprite_pos
+    ldy board.data__curr_board_row
+    lda private.data__dead_icon_offset_list,y
+    sta common.param__icon_offset_list
+    lda private.data__dead_icon_type_list,y
+    sta common.param__icon_type_list
+    tax
+    lda #STRING_CHARMED_WHERE
+    sta game.flag__is_new_square_selected
+    sta private.temp__message_id
+    jsr game.display_message
+
+// 6A3F
+// Entry point used by the AI. The list of dead icons is not displayed.
+// Requires:
+// - X: Icon type.
+select_revive_square:
+    ldy common.param__icon_offset_list
+    lda game.data__icon_strength_list,y
+    sta game.data__piece_strength_list,x // Restore icon health
+    ldx #$00
+    stx game.flag__is_moving_icon
+    jsr board.get_sound_for_icon
+    jsr common.initialize_sprite
+    jsr common.add_sprite_set_to_graphics
+    jsr board.set_icon_sprite_location
+    jsr private.clear_dead_icons_from_screen
+    lda #(ICON_CAN_FLY+$0F)
+    sta game.data__icon_moves
+    lda #ACTION_SELECT_CHARMED_SQUARE
+    jsr private.spell_select_destination
+    rts
+
+// 6ABA
+spell_select_imprison:
+    // Check if color is strongest opposing color. If so, the icon will be immediately released from prison and
+    // therefore the spell will be wasted.
+    ldy #PHASE_CYCLE_LENGTH
+    lda game.flag__is_light_turn
+    bmi !next+
+    ldy #$00
+!next:
+    sty private.temp__storage
+    lda game.data__phase_cycle_board
+    cmp private.temp__storage
+    beq !abort+
+    //
+    lda #STRING_IMPRISON_WHICH
+    sta game.flag__is_new_square_selected
+    jsr game.display_message
+
+// 6AD6
+// Entry point used by the AI. The player message is not displayed.
+select_imprison_icon:
+    lda #$00 // Immediately return after selection (ie don't allow selected icon to be moved)
+    sta game.data__icon_moves
+    lda #ACTION_SELECT_OPPOSING_ICON
+    jsr private.spell_select_destination
+    ldx #$00
+    lda common.param__icon_type_list
+    cmp #MANTICORE // First dark player
+    bcc !next+
+    inx
+!next:
+    sta game.data__imprisoned_icon_list,x
+    lda #STRING_SPELL_DONE
+    jmp end_spell_selection
+!abort:
+    lda #STRING_SPELL_WASTED
+    sta game.flag__is_new_square_selected
+    jsr game.display_message
+    jmp private.spell_complete
+
+//---------------------------------------------------------------------------------------------------------------------
+// Private routines.
+.namespace private {
     // 6A67
-    // Draw an icon piece on the screen uisng character dot data. A pice is 3 characters wide and 2 characters high.
+    // Draw an icon piece on the screen using character dot data. A piece is 3 characters wide and 2 characters high.
     display_dead_icon:
         lda #$02 // 2 rows high
         sta cnt__screen_row
@@ -597,13 +737,13 @@ spell_select:
         ldy #$00
         ldx #$03 // 3 characters wide
     !loop:
-        lda data__temp_storage
+        lda temp__storage
         sta (FREEZP+2),y
         lda (VARPNT),y
         ora #$08 // Derive color
         sta (VARPNT),y
         iny
-        inc data__temp_storage
+        inc temp__storage
         dex
         bne !loop-
         lda FREEZP+2
@@ -645,53 +785,17 @@ spell_select:
         bne !icon_loop-
         rts
 
-    // 6ABA
-    spell_select_imprison:
-        // Check if color is strongest opposing color. If so, the icon will be immidiately released from prison and
-        // therefore the spell will be wasted.
-        ldy #PHASE_CYCLE_LENGTH
-        lda game.flag__is_light_turn
-        bmi !next+
-        ldy #$00
-    !next:
-        sty data__temp_storage
-        lda game.data__phase_cycle_board
-        cmp data__temp_storage
-        beq !abort+
-        //
-        lda #STRING_IMPRISON_WHICH
-        sta game.flag__is_new_square_selected
-        jsr game.display_message
-        lda #$00 // Immediately return after selection (ie don't allow selected icon to be moved)
-        sta game.data__icon_moves
-        lda #ACTION_SELECT_OPPOSING_ICON
-        jsr spell_select_destination
-        ldx #$00
-        lda common.param__icon_type_list
-        cmp #MANTICORE // First dark player
-        bcc !next+
-        inx
-    !next:
-        sta game.data__imprisoned_icon_list,x
-        lda #STRING_SPELL_DONE
-        jmp end_spell_selection
-    !abort:
-        lda #STRING_SPELL_WASTED
-        sta game.flag__is_new_square_selected
-        jsr game.display_message
-        jmp spell_complete
-
     // 6BD4
-    // - Select spell from list of spells.
+    // Select spell from list of spells.
     // Sets:
     // - Y: Spell ID
     get_selected_spell:
         lda #$00
-        sta data__temp_storage // Selected spell
+        sta temp__storage // Selected spell
         sta cnt__select_next_delay
         jsr set_selected_spell
         lda game.data__player_offset
-        eor #$01 // Swap so is 2 for player 1 and 1 for player 2. Required as Joystick 1 is on CIA port 2 and vice versa.
+        eor #$01 // Swap so is 2 for player 1 and 1 for player 2. Required as Joystick 1 is on CIA port 2.
         tax
         // Wait for fire button to be released.
     !loop:
@@ -707,7 +811,7 @@ spell_select:
         bne !next+
         // Select spell.
         sta cnt__select_next_delay
-        ldy data__temp_storage
+        ldy temp__storage
         rts
     !next:
         lda CIAPRA,x
@@ -721,8 +825,8 @@ spell_select:
         bcs !next+ // Not down direction?
         jsr !next_spell+
     !next:
-        // Wait between allowing new spell selection. select next/previous will ignore the direction input for 15 counts.
-        // Therefore, 15 * 0.016667 jiffies = approximately 0.25s between displaying next/previous spell.
+        // Wait between allowing new spell selection. select next/previous will ignore the direction input for 15
+        // counts. Therefore, 15 * 0.016667 jiffies = approximately 0.25s between displaying next/previous spell.
         lda TIME+2
     !loop:
         cmp TIME+2
@@ -735,13 +839,13 @@ spell_select:
         and #$0F
         bne !return+
     !get_prev:
-        lda data__temp_storage
+        lda temp__storage
         sec
         sbc #$01
         bpl !next+
         lda #NUM_SPELLS // Wrap back to last spell
     !next:
-        sta data__temp_storage
+        sta temp__storage
         tay
         cpy #SPELL_ID_CEASE
         beq !show_spell+ // Don't check if spell is used if cease casting option selected
@@ -758,7 +862,7 @@ spell_select:
         cmp #$0F
         bne !return-
     !get_next:
-        lda data__temp_storage
+        lda temp__storage
         clc
         adc #$01
         //
@@ -768,7 +872,7 @@ spell_select:
         bcc !next+
         lda #$00 // Wrap back to first spell
     !next:
-        sta data__temp_storage
+        sta temp__storage
         tay
         cpy #SPELL_ID_CEASE // Cease casting?
         beq !show_spell+ // Don't check if spell is used if cease casting option selected
@@ -786,8 +890,8 @@ spell_select:
         bcc !loop-
         // Display the name of the spell.
         ldx #(NUM_SCREEN_COLUMNS+10)
-        ldy data__temp_storage
-        lda private.ptr__spell_string_id_list,y
+        ldy temp__storage
+        lda data__spell_string_id_list,y
         jsr board.write_text
         rts
 
@@ -840,7 +944,7 @@ spell_select:
         // Summon elemental or revive spell
         ldx #(1*JIFFIES_PER_SECOND)
         jsr common.wait_for_jiffy
-        lda flag__is_new_square_selected
+        lda temp__message_id
         sta game.flag__is_new_square_selected
         jsr game.display_message
         jmp !loop-
@@ -861,9 +965,9 @@ spell_select:
     // - `board.data__square_occupancy_list`: Sets appropriate byte within the occupancy array.
     set_occupied_square:
         pha
-        lda board.ptr__board_row_occupancy_lo,y
+        lda board.ptr__board_row_occupancy_lo_list,y
         sta OLDLIN
-        lda board.ptr__board_row_occupancy_hi,y
+        lda board.ptr__board_row_occupancy_hi_list,y
         sta OLDLIN+1
         pla
         tay
@@ -871,90 +975,24 @@ spell_select:
         sta (OLDLIN),y
         rts
 
-    // 7912
-    // Description:
-    // Checks if any of the squares surrounding the current square is empty and non-magical.
+    // 7991
+    // Select the AI revive spell if a piece is dead.
     // Requires:
-    // - `board.data__curr_icon_row`: row of source square
-    // - `board.data__curr_icon_col`: column of source square
+    // - Y: Piece ID.
+    // - `idx__board_row`, `idx__board_col`: Empty square to place the revived piece.
     // Sets:
-    // - `flag__is_valid_square`: #$80 if one or more surrounding squares are empty and non-magical
-    // - `data__surrounding_square_row_list`: Contains an array of rows for all 9 squares (including source)
-    // - `data__surrounding_square_col_list`: Contains an array of columns for all 9 squares (including source)
-    check_empty_non_magic_surrounding_square:
-        lda #(FLAG_ENABLE/2) // Default to no action - used $40 here so can do quick asl to turn in to $80 (flag_enable)
-        sta flag__is_valid_square
-        jsr board.surrounding_squares_coords
-        ldx #$08 // Number of surrounding squares (and current square)
-    !loop:
-        // Test if surrounding square is occupied or is a magic square. If so, test the next square. Set ENABLE flag and
-        // exit as soon as an empty/non-magic square is found.
-        lda board.data__surrounding_square_row_list,x
-        bmi !next+
-        cmp #$09 // Only test columns 0-8
-        bcs !next+
-        tay
-        sty idx__board_row
-        lda board.data__surrounding_square_col_list,x
-        bmi !next+
-        cmp #$09 // Only test rows 0-8
-        bcs !next+
-        sta idx__board_col
-        jsr game.get_square_occupancy
-        bpl !next+
-        jsr test_magic_square_selected
-        lda game.flag__is_destination_valid
-        bmi !next+
-        // Empty non-magical square found.
-        lda game.flag__is_light_turn
-        cmp game.data__ai_player_ctl
-        // 7948  F0 04      beq W794E // TODO: AI
-        asl flag__is_valid_square
+    // - `ai.data__revive_icon_type`: Type of icon to be revived.
+    // Notes:
+    // - Will exit the calling routine if the spell is selected.
+    check_ai_revive_piece:
+        lda game.data__piece_strength_list,y
+        bne !return+
+        sty ai.data__revive_icon_type
+        pla // Exit calling routine
+        pla
+        jmp ai.select_spell
+    !return:
         rts
-        // W794E: // TODO: AI
-        // 794E  AC 30 BF   ldy  temp_data__curr_line  
-        // 7951  B9 D2 BE   lda  board_row_color_lo_ptr,y 
-        // 7954  85 FB      sta  io_FREEZP             Free 0 page for user program
-        // 7956  B9 DB BE   lda  board_row_color_hi_ptr,y 
-        // 7959  85 FC      sta  io_FREEZP+1           
-        // 795B  AC 31 BF   ldy  temp_data__curr_column 
-        // 795E  B1 FB      lda  (io_FREEZP),y         Free 0 page for user program
-        // 7960  F0 10      beq  W7972                 
-        // 7962  10 07      bpl  W796B                 
-        // 7964  AD 40 BF   lda  main_state_curr_cycle+3 
-        // 7967  C9 08      cmp  #$08                  
-        // 7969  90 07      bcc  W7972                 
-        // W796B:
-        // 796B  AD C0 BC   lda  game_state_flag__ai_player_ctl 
-        // 796E  30 07      bmi  !next+                 
-        // 7970  10 09      bpl  W797B                 
-        // W7972:
-        // 7972  AD C0 BC   lda  game_state_flag__ai_player_ctl 
-        // 7975  30 0F      bmi  W7986 
-    !next:
-        dex
-        bpl !loop-
-        rts
-        // W797B: // TODO: AI
-        // 797B  A0 06      ldy  #DJINNI                  
-        // 797D  20 91 79   jsr  W7991                 
-        // 7980  A0 0A      ldy  #PHOENIX                 
-        // 7982  20 91 79   jsr  W7991                 
-        // 7985  60         rts          
-        // W7986:
-        // 7986  A0 1D      ldy  #DRAGON                 
-        // 7988  20 91 79   jsr  W7991                 
-        // 798B  A0 19      ldy  #SHAPESHIFTER                  
-        // 798D  20 91 79   jsr  W7991                 
-        // W7990:
-        // 7990  60         rts        
-        // W7991:
-        // 7991  B9 FD BD   lda  board_character_strength_data,y 
-        // 7994  D0 FA      bne  W7990                 
-        // 7996  8C 52 BD   sty  WBD52                 
-        // 7999  68         pla                        
-        // 799A  68         pla                        
-        // 799B  4C FD 79   jmp  W79FD                 
 
     // 87F6
     // Allow player to select any non-imprisoned icon piece on the board.
@@ -1104,7 +1142,13 @@ spell_select:
 // 67A0
 // Location of used spell arrays for each player
 ptr__player_used_spell_list:
-    .word data__light_used_spells_list, data__dark_used_spell_list
+    .word data__light_used_spells_list, data__dark_used_spells_list
+
+// 8B8C
+// Spell name message string IDs.
+data__spell_string_id_list:
+    .byte STRING_TELEPORT, STRING_HEAL, STRING_SHIFT_TIME, STRING_EXCHANGE, STRING_SUMMON_ELEMENTAL
+    .byte STRING_REVIVE, STRING_IMPRISON, STRING_CEASE
 
 //---------------------------------------------------------------------------------------------------------------------
 // Private assets.
@@ -1121,12 +1165,6 @@ ptr__player_used_spell_list:
         .word spell_select_icon, spell_select_square, spell_select_player_icon, spell_select_challenge_icon
         .word spell_select_charmed_square, spell_select_opposing_icon, spell_select_free_player_icon
         .word spell_select_revive_icon
-
-    // 8B8C
-    // Spell name message string IDs.
-    ptr__spell_string_id_list:
-        .byte STRING_TELEPORT, STRING_HEAL, STRING_SHIFT_TIME, STRING_EXCHANGE, STRING_SUMMON_ELEMENTAL
-        .byte STRING_REVIVE, STRING_IMPRISON, STRING_CEASE
 }
 
 //---------------------------------------------------------------------------------------------------------------------
@@ -1155,11 +1193,11 @@ idx__selected_spell: .byte $00
 // Flags used to keep track of spells used by each player.
 // Spells are in order: teleport, heal, shift time, exchange, summon elemental, revive, imprison.
 data__light_used_spells_list: .byte $00, $00, $00, $00, $00, $00, $00
-data__dark_used_spell_list: .byte $00, $00, $00, $00, $00, $00, $00
+data__dark_used_spells_list: .byte $00, $00, $00, $00, $00, $00, $00
 
 // BF23
 // Count of number of used spells for a specific player.
-data__used_spell_count: .byte $00
+cnt__used_spells: .byte $00
 
 // BF30
 // Current board row.
@@ -1186,14 +1224,14 @@ idx__board_col: .byte $00
 
     // BD66
     // Pointer to routine to execute selected spell logic.
-    prt__spell_fn: .word $0000
+    ptr__spell_fn: .word $0000
 
     // BD71
     // Temporary message ID storage.
-    flag__is_new_square_selected: .byte $00
+    temp__message_id: .byte $00
 
     // BD7B
-    // Creen row counter used to keep track of the row while drawing the dead icon list.
+    // Screen row counter used to keep track of the row while drawing the dead icon list.
     cnt__screen_row: .byte $00
 
     // BE7F
@@ -1206,19 +1244,19 @@ idx__board_col: .byte $00
 
     // BF1A
     // Generic temporary data storage area.
-    data__temp_storage: .byte $00
+    temp__storage: .byte $00
 
     // BF22
     // Is TRUE if a surrounding square is valid for movement or magical spell.
     flag__is_valid_square: .byte $00
 
     // BF23
-    // Index used to acces an item within the dead icon array.
+    // Index used to access an item within the dead icon array.
     idx__dead_icon: .byte $00
 
     // BF24
     // Number of dead icons in the dead icon list.
-    data__dead_icon_count: .byte $00
+    cnt__dead_icons: .byte $00
 
     // BF2E
     // First selected icon to exchange.

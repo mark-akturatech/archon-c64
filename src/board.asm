@@ -18,11 +18,11 @@
 // - X
 get_sound_for_icon:
     ldy common.param__icon_offset_list,x
-    lda private.idx__sound_movement_pattern,y
+    lda private.idx__sound_movement_pattern_list,y
     tay
-    lda prt__sound_icon_effect_list,y
+    lda ptr__sound_icon_effect_list,y
     sta ptr__player_sound_pattern_lo_list,x
-    lda prt__sound_icon_effect_list+1,y
+    lda ptr__sound_icon_effect_list+1,y
     sta ptr__player_sound_pattern_hi_list,x
     rts
 
@@ -46,12 +46,12 @@ convert_coord_sprite_pos:
     asl
     asl
     asl
-    sta private.data__temp_sprite_x_calc_store
+    sta private.temp__sprite_x_calc
     pla
     asl
     asl
     clc
-    adc private.data__temp_sprite_x_calc_store
+    adc private.temp__sprite_x_calc
     clc
     adc #$1A
     cpx #$04
@@ -95,7 +95,7 @@ write_text:
     bpl !next+
     rts
 !next:
-    // Convert petscii to correct character map dot data offset.
+    // Convert PETSCII to correct character map dot data offset.
     and #$3F
     clc
     adc #$C0
@@ -105,7 +105,7 @@ write_text:
     jmp !loop-
 
 // 6529
-// Displays the game options at the bottom of the
+// Displays the game options at the bottom of the screen.
 display_options:
     ldx #$01
     lda #STRING_F3
@@ -191,9 +191,9 @@ surrounding_squares_coords:
 // - `data__square_occupancy_list`: Sets appropriate byte within the occupancy array.
 add_icon_to_matrix:
     ldy data__curr_board_row
-    lda ptr__board_row_occupancy_lo,y
+    lda ptr__board_row_occupancy_lo_list,y
     sta OLDLIN
-    lda ptr__board_row_occupancy_hi,y
+    lda ptr__board_row_occupancy_hi_list,y
     sta OLDLIN+1
     //
     ldy data__curr_board_col
@@ -245,14 +245,14 @@ set_sprite_location:
     lda data__sprite_curr_x_pos_list,x
     clc
     adc data__sprite_curr_x_pos_list,x
-    sta private.data__temp_sprite_y_store
+    sta private.temp__sprite_y
     lda #$00
     adc #$00
-    sta private.data__temp_sprite_x_store
-    lda private.data__temp_sprite_y_store
+    sta private.temp__sprite_x
+    lda private.temp__sprite_y
     adc #$18
     sta SP0X,y
-    lda private.data__temp_sprite_x_store
+    lda private.temp__sprite_x
     adc #$00
     beq !next+
     lda MSIGX
@@ -271,12 +271,12 @@ set_sprite_location:
 // toggled between two different color bits.
 // This works as the current player flag has two uses. First it is positive (< 128) or negative (>= 128) to indicate
 // current player (positive is player 1). Second, it used to fill the player character tile as the flag toggles
-// between $55 and $aa which makes the tile solid color 1 or solid color 2.
+// between $55 and $AA which makes the tile solid color 1 or solid color 2.
 set_player_color:
-    .const player_dot_data_offset = $600 // Offset of character dot data for player tile
-    lda #<(CHRMEM2+player_dot_data_offset)
+    .const PLAYER_DOT_DATA_OFFSET = $600 // Offset of character dot data for player tile
+    lda #<(CHRMEM2+PLAYER_DOT_DATA_OFFSET)
     sta FREEZP+2
-    lda #>(CHRMEM2+player_dot_data_offset)
+    lda #>(CHRMEM2+PLAYER_DOT_DATA_OFFSET)
     sta FREEZP+3
     ldy #$07
     lda game.flag__is_light_turn
@@ -287,7 +287,7 @@ set_player_color:
     rts
 
 // 9076
-// Draws the board squares and renders the occupied characters on the  The squares are colored according to the
+// Draws the board squares and renders the occupied characters on the board. The squares are colored according to the
 // color matrix and the game current color phase.
 // Each square is 3 characters wide and 2 characters high.
 draw_board:
@@ -308,23 +308,23 @@ draw_board:
     sta private.idx__board_col
     ldy private.idx__board_row
     //
-    lda ptr__screen_row_offset_lo,y
+    lda ptr__screen_row_offset_lo_list,y
     sta FREEZP+2 // Screen offset
     sta VARPNT // Color memory offset
-    lda ptr__screen_row_offset_hi,y
+    lda ptr__screen_row_offset_hi_list,y
     sta FREEZP+3
     clc
     adc common.data__color_mem_offset
     sta VARPNT+1
     //
-    lda ptr__board_row_occupancy_lo,y
+    lda ptr__board_row_occupancy_lo_list,y
     sta FREEZP // Square occupancy
-    lda ptr__board_row_occupancy_hi,y
+    lda ptr__board_row_occupancy_hi_list,y
     sta FREEZP+1
     //
-    lda ptr__color_row_offset_lo,y
+    lda ptr__color_row_offset_lo_list,y
     sta CURLIN // Square color
-    lda ptr__color_row_offset_hi,y
+    lda ptr__color_row_offset_hi_list,y
     sta CURLIN+1
     //
 !square_loop:
@@ -332,7 +332,7 @@ draw_board:
     bit param__render_square_ctl
     bvs !render_square+ // Disable icon render
     bpl !render_icon+
-    // Only render icon for a given row and coloumn.
+    // Only render icon for a given row and column.
     lda #FLAG_ENABLE // disable square render (set to icon offset to render an icon)
     sta private.data__square_render_icon_offset
     lda data__curr_board_col
@@ -353,7 +353,7 @@ draw_board:
     // - Set $60 if the icon has a light or variable color background
     // - Multiply the icon offset by 6 to allow for 6 characters per icon type
     // - Add both together to get the actual icon starting offset
-    ldx #$06 // Each icon compriss a block 6 characters (3 x 2)
+    ldx #$06 // Each icon comprises a block 6 characters (3 x 2)
     lda (CURLIN),y  // Get square background color (will be 0 for dark, 60 for light and variable)
     and #$7F
 !loop:
@@ -368,10 +368,10 @@ draw_board:
     and #$7F
     sta private.idx__icon_char_dot_data
 !render_square:
-    // Draw the square. Squares are 2x2 characters. The start is calculated as follows:
+    // Draw the square. Squares are 3x2 characters. The start is calculated as follows:
     // - offset = row offset + (current column * 2) + current column
-    // We call `render_square_row` which draws 2 characters. We then increase the offset by 40 (moves to next line)
-    // and call `render_square_row` again to draw the next two characters.
+    // We call `draw_square_part` which draws 3 characters. We then increase the offset by 40 (moves to next line)
+    // and call `draw_square_part` again to draw the next three characters.
     lda (CURLIN),y
     bmi !next+
     lda data__board_player_square_color_list+1
@@ -403,16 +403,16 @@ draw_board:
     rts
 
 // 916E
-// Draws a border around the
+// Draws a border around the board.
 draw_border:
     .const BORDER_CHARACTER = $C0
     // Draw top border.
-    lda ptr__screen_row_offset_lo
+    lda ptr__screen_row_offset_lo_list
     sec
     sbc #(NUM_SCREEN_COLUMNS+1) // 1 row and 1 character before start of board
     sta FREEZP+2 // Screen offset
     sta FORPNT // Color memory offset
-    lda ptr__screen_row_offset_hi
+    lda ptr__screen_row_offset_hi_list
     sbc #$00
     sta FREEZP+3
     clc
@@ -544,15 +544,15 @@ clear_text_area:
 // Plays an icon movement or attack sound.
 // Requires:
 // - OLDTXT/OLDTXT+1: Pointer to sound pattern.
-// - `common.flag__is_player_sound_enabled`: $00 to disable sound for light player, $80 to enable sound
-// - `common.flag__is_player_sound_enabled+1`: $00 to disable sound for dark player, $80 to enable sound
+// - `common.flag__is_player_sound_enabled_list`: $00 to disable sound for light player, $80 to enable sound
+// - `common.flag__is_player_sound_enabled_list+1`: $00 to disable sound for dark player, $80 to enable sound
 play_icon_sound:
     ldx #(NUM_PLAYERS-1) // 0 offset
     // Icon sounds can be played on voices 1 and 2 separately. This allows two icon movement sounds to be played at
     // the same time.
     // If 00, then means don't play sound for that icon.
 !loop:
-    lda common.flag__is_player_sound_enabled,x
+    lda common.flag__is_player_sound_enabled_list,x
     beq !next+
     jsr private.play_icon_sound_effect
 !next:
@@ -564,7 +564,7 @@ play_icon_sound:
 // Private routines.
 .namespace private {
     // 9139
-    // Draws 2 characters of the current row.
+    // Draws 3 characters of the current row.
     draw_square_part:
         lda #$03
         sta cnt__square_char
@@ -586,18 +586,18 @@ play_icon_sound:
 
     // A0BF
     play_icon_sound_effect:
-        lda common.data__voice_note_delay,x
+        lda common.data__voice_note_delay_list,x
         beq !skip+
-        dec common.data__voice_note_delay,x
+        dec common.data__voice_note_delay_list,x
         bne !return+
     !skip:
         txa
         asl
         tay
         lda common.ptr__voice_play_fn_list,y
-        sta common.prt__voice_note_fn
+        sta common.ptr__voice_note_fn
         lda common.ptr__voice_play_fn_list+1,y
-        sta common.prt__voice_note_fn+1
+        sta common.ptr__voice_note_fn+1
         lda common.ptr__voice_ctl_addr_list,y
         sta FREEZP+2 // SID voice address
         lda common.ptr__voice_ctl_addr_list+1,y
@@ -614,15 +614,15 @@ play_icon_sound:
         sta (FREEZP+2),y
         jmp !note_loop-
     !get_data:
-        // If the pattern data is not a command (ie FE, FF or 00), then the data represents a note. A note comprises several
-        // bytes as follows:
+        // If the pattern data is not a command (ie FE, FF or 00), then the data represents a note. A note
+        // comprises several bytes as follows:
         // - 00: Delay/note hold
         // - 01: Attack/decay
         // - 02: Sustain/Release
         // - 03: Frequency Lo
         // - 04: Frequency Hi
-        // - 05: Voice control (wafeform etc)
-        sta common.data__voice_note_delay,x
+        // - 05: Voice control (waveform etc)
+        sta common.data__voice_note_delay_list,x
         jsr common.get_note
         ldy #$05
         sta (FREEZP+2),y
@@ -653,8 +653,8 @@ play_icon_sound:
         ldy #$04
         lda #$00
         sta (FREEZP+2),y
-        sta common.flag__is_player_sound_enabled,x
-        sta common.data__voice_note_delay,x
+        sta common.flag__is_player_sound_enabled_list,x
+        sta common.data__voice_note_delay_list,x
         rts
 }
 
@@ -678,12 +678,12 @@ data__board_square_color_list:
     .byte DARK, LITE, DARK, VARY, VARY, VARY, LITE, DARK, LITE
 
 // 6323
-// Column of each magic square (used with magic_square_row).
-data__magic_square_col_list: .byte $00, $04, $04, $04, $08
+// Row of each magic square (used with `data__magic_square_col_list`).
+data__magic_square_row_list: .byte $00, $04, $04, $04, $08
 
 // 6328
-// Row of each magic square (used with magic_square_col).
-data__magic_square_row_list: .byte $04, $00, $04, $08, $04
+// Column of each magic square (used with `data__magic_square_row_list`).
+data__magic_square_col_list: .byte $04, $00, $04, $08, $04
 
 // 8AFF
 // Matrix used to determine offset of each icon type AND determine which pieces occupy which squares on initial
@@ -700,14 +700,14 @@ data__piece_icon_offset_list:
 // 8B7C
 // The ID of the string used to represent each icon type using icon offset as index.
 // eg UNICORN has 00 offset and it's text representation is STRING_28.
-ptr__icon_name_string_id_list:
+data__icon_name_string_id_list:
     //    UC, WZ, AR, GM, VK, DJ, PH, KN, BK, SR, MC, TL, SS, DG, BS, GB
     .byte 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43
 
 // 8B94
 // Points to a list of sounds that can be made for each icon type. The same sounds may be reused by different icon
 // types.
-prt__sound_icon_effect_list:
+ptr__sound_icon_effect_list:
     .word resources.snd__effect_walk_large   // 00
     .word resources.snd__effect_fly_01       // 02
     .word resources.snd__effect_fly_02       // 04
@@ -721,27 +721,27 @@ prt__sound_icon_effect_list:
     .word resources.snd__effect_walk_slither // 20
 
 // 9071
-// Board square colors.
+// Color of solid dark and light board squares.
 data__board_player_square_color_list: .byte BLACK, WHITE
 
 // BEAE
 // Low byte screen memory offset of start of each board row.
-.const ROW_START_OFFSET = $7e // Screen memory offset of first character of first cell on first board row
-ptr__screen_row_offset_lo: .fill BOARD_NUM_ROWS, <(SCNMEM+ROW_START_OFFSET+i*2*NUM_SCREEN_COLUMNS)
+.const ROW_START_OFFSET = $7E // Screen memory offset of first character of first cell on first board row
+ptr__screen_row_offset_lo_list: .fill BOARD_NUM_ROWS, <(SCNMEM+ROW_START_OFFSET+i*2*NUM_SCREEN_COLUMNS)
 
 // BEB7
 // High byte screen memory offset of start of each board row.
-ptr__screen_row_offset_hi: .fill BOARD_NUM_ROWS, >(SCNMEM+ROW_START_OFFSET+i*2*NUM_SCREEN_COLUMNS)
+ptr__screen_row_offset_hi_list: .fill BOARD_NUM_ROWS, >(SCNMEM+ROW_START_OFFSET+i*2*NUM_SCREEN_COLUMNS)
 
 // BED2
 // Memory offset of square color data for each board row.
-ptr__color_row_offset_lo: .fill BOARD_NUM_ROWS, <(data__board_square_color_list+i*BOARD_NUM_COLS)
-ptr__color_row_offset_hi: .fill BOARD_NUM_ROWS, >(data__board_square_color_list+i*BOARD_NUM_COLS)
+ptr__color_row_offset_lo_list: .fill BOARD_NUM_ROWS, <(data__board_square_color_list+i*BOARD_NUM_COLS)
+ptr__color_row_offset_hi_list: .fill BOARD_NUM_ROWS, >(data__board_square_color_list+i*BOARD_NUM_COLS)
 
 // BEC0
 // Memory offset of square occupancy data for each board row.
-ptr__board_row_occupancy_lo: .fill BOARD_NUM_ROWS, <(data__square_occupancy_list+i*BOARD_NUM_COLS)
-ptr__board_row_occupancy_hi: .fill BOARD_NUM_ROWS, >(data__square_occupancy_list+i*BOARD_NUM_COLS)
+ptr__board_row_occupancy_lo_list: .fill BOARD_NUM_ROWS, <(data__square_occupancy_list+i*BOARD_NUM_COLS)
+ptr__board_row_occupancy_hi_list: .fill BOARD_NUM_ROWS, >(data__square_occupancy_list+i*BOARD_NUM_COLS)
 
 //---------------------------------------------------------------------------------------------------------------------
 // Private assets.
@@ -749,12 +749,12 @@ ptr__board_row_occupancy_hi: .fill BOARD_NUM_ROWS, >(data__square_occupancy_list
     // 8BBE
     // Sound pattern used for each icon type. The data is an index to the icon pattern pointer array defined above.
     // Uses icon offset as index.
-    idx__sound_movement_pattern:
+    idx__sound_movement_pattern_list:
         //    UC, WZ, AR, GM, VK, DJ, PH, KN, BK, SR, MC, TL, SS, DG, BS, GB, AE, FE, EE, WE
         .byte 06, 08, 08, 00, 02, 02, 10, 08, 20, 08, 06, 00, 02, 04, 02, 08, 02, 02, 00, 04
 
     // 9073
-    // Board background colors used when rendering the player on the
+    // Board background colors used when rendering the player on the board.
     data__player_square_bg_color_list: .byte BLACK, YELLOW, LIGHT_BLUE
 
     // 92E1
@@ -786,9 +786,9 @@ ptr__board_row_occupancy_hi: .fill BOARD_NUM_ROWS, >(data__square_occupancy_list
         .word resources.txt__game_archer, resources.txt__game_golem
         .word resources.txt__game_valkyrie, resources.txt__game_djinni
         .word resources.txt__game_phoenix, resources.txt__game_knight
-        .word resources.txt__game_basilisk, resources.txt__game_sourceress
+        .word resources.txt__game_basilisk, resources.txt__game_sorceress
         .word resources.txt__game_manticore, resources.txt__game_troll
-        .word resources.txt__game_shape_shifter, resources.txt__game_dragon
+        .word resources.txt__game_shapeshifter, resources.txt__game_dragon
         .word resources.txt__game_banshee, resources.txt__game_goblin
         .word resources.txt__game_spell_teleport, resources.txt__game_spell_heal
         .word resources.txt__game_spell_shift_time, resources.txt__game_spell_exchange
@@ -842,12 +842,12 @@ param__render_square_ctl: .byte $00
 data__square_occupancy_list: .fill BOARD_SIZE, $00
 
 // BE8F
-// Array of squares rows adjacent to the source square. Each element has a matching column in the
+// Array of square rows adjacent to the source square. Each element has a matching column in the
 // `data__surrounding_square_col_list` list.
 data__surrounding_square_row_list: .byte $00, $00, $00, $00, $00, $00, $00, $00, $00
 
 // BE98
-// Array of squares rows adjacent to the source square. Each element has a matching row in the
+// Array of square columns adjacent to the source square. Each element has a matching row in the
 // `data__surrounding_square_row_list` list.
 data__surrounding_square_col_list: .byte $00, $00, $00, $00, $00, $00, $00, $00, $00
 
@@ -860,7 +860,7 @@ ptr__player_sound_pattern_lo_list: .byte $00, $00
 ptr__player_sound_pattern_hi_list: .byte $00, $00
 
 // BF25
-// Intitial board row of selected icon
+// Initial board row of selected icon
 data__curr_icon_row: .byte $00
 
 // BF26
@@ -868,7 +868,7 @@ data__curr_icon_row: .byte $00
 data__curr_board_row: .byte $00
 
 // BF27
-// Intitial board column of selected icon.
+// Initial board column of selected icon.
 data__curr_icon_col: .byte $00
 
 // BF28
@@ -887,20 +887,20 @@ data__curr_board_col: .byte $00
     cnt__square_char: .byte $00
 
     // BF1A
-    // Index to character dot data for current board icon part (icons are 4 caharcters).
+    // Index to character dot data for current board icon part (icons are 6 characters).
     idx__icon_char_dot_data: .byte $00
 
     // BF1A
     // Temporary storage of interim calculation used to convert a board position to a sprite location.
-    data__temp_sprite_x_calc_store: .byte $00
+    temp__sprite_x_calc: .byte $00
 
     // BF20
     // Temporary storage of calculated initial Y position of a newly places sprite.
-    data__temp_sprite_y_store: .byte $00
+    temp__sprite_y: .byte $00
 
     // BF21
     // Temporary storage of calculated initial X position of a newly places sprite.
-    data__temp_sprite_x_store: .byte $00
+    temp__sprite_x: .byte $00
 
     // BF24
     // Color code used to render.

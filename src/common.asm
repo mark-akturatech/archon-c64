@@ -1,14 +1,14 @@
 .filenamespace common
 //---------------------------------------------------------------------------------------------------------------------
-// Library of code and assets used by the intro, board and battle arean states.
+// Library of code and assets used by the intro, board and battle arena states.
 //---------------------------------------------------------------------------------------------------------------------
 .segment Common
 
 // 638E
-// Restore registers pushed on to the stack at the start of an interrupt and complete the current interrupt.
+// Restore registers pushed onto the stack at the start of an interrupt and complete the current interrupt.
 // This routine is called at the completion of each raster interrupt.
 // Requires:
-// - A, X and Y: pushed on to the stack (Y first, then X then A)
+// - A, X and Y: pushed onto the stack (Y first, then X then A)
 // Sets:
 // - A, X and Y: retrieved from the stack
 complete_interrupt:
@@ -67,7 +67,7 @@ check_option_keypress:
     rts
     // Toggle AI between two players, player light, player dark.
 !skip:
-    // Cylce from 0 to 3 on each F3 keypress and repeat.
+    // Cycle from 0 to 3 on each F3 keypress and repeat.
     lda cnt__ai_selection
     clc
     adc #$01
@@ -92,7 +92,7 @@ check_option_keypress:
     jmp main.game_state_loop
 
 // 644D
-// Determine sprite shape data souorce address for a given icon, set the sprite color and direction and enable the
+// Determine sprite shape data source address for a given icon, set the sprite color and direction and enable the
 // sprite.
 // Requires:
 // - X: Sprite number (0 - 3). This routine can be used to initialize up to 4 sprites:
@@ -159,7 +159,7 @@ wait_for_jiffy:
 !loop:
     cmp TIME+2
     beq !loop-
-    jsr check_stop_keypess
+    jsr check_stop_keypress
     dex
     bne wait_for_jiffy
     rts
@@ -172,8 +172,8 @@ wait_for_jiffy:
 // Notes:
 // - Game is reset if Q key is pressed.
 // - Subroutine waits for key to be released before exiting.
-check_stop_keypess:
-    // Get state of RUN/STOP. Note this retuns the top line status in A, so we can read if other keys were pressed
+check_stop_keypress:
+    // Get state of RUN/STOP. Note this returns the top line status in A, so we can read if other keys were pressed
     // also (as long as it was on the top line).
     jsr STOP
     beq !run_stop_pressed+
@@ -214,12 +214,12 @@ stop_sound:
     sta FREEZP+2
     lda ptr__voice_ctl_addr_list+1,y
     sta FREEZP+3
-    // Clear all voice paramaters.
+    // Clear all voice parameters.
     ldy #$04 // Voice control register offset
     lda #$00
     sta (FREEZP+2),y // Clear voice control register
-    sta flag__is_player_sound_enabled,x // Disable voice for each player (light player voice 1, dark player voice 2)
-    sta data__voice_note_delay,x // Reset delay counter
+    sta flag__is_player_sound_enabled_list,x // Disable voice (light player voice 1, dark player voice 2)
+    sta data__voice_note_delay_list,x // Reset delay counter
     // Next voice.
     dex
     bpl !loop-
@@ -252,7 +252,7 @@ stop_sound:
 //   - 1 x West direction weapon/projectile (mirrored copy of east)
 //   - 1 x North west direction weapon/projectile (mirrored copy of north east)
 //   - 1 x South west direction weapon/projectile (mirrored copy of south east)
-//   - Special player pieces Phoneix and Banshee only copy 4 'transformation' sprites (east, south, north, west). A
+//   - Special player pieces Phoenix and Banshee only copy 4 'transformation' sprites (east, south, north, west). A
 //     transformation sprite is a full width/height sprite projected over the top of the icon (eg a fireball for the
 //     Phoenix or a surrounding scream field for the Banshee).
 // - Mirrored sprite sources are not represented in memory. Instead the sprite uses the original version and logic is
@@ -273,7 +273,7 @@ add_sprite_set_to_graphics:
     bcc !add_icons+
     //
     // Weapon/projectile frames.
-    // Detect if transormation are being added for Banshee or Phoenix. These are special pieces which use a full
+    // Detect if transformation are being added for Banshee or Phoenix. These are special pieces which use a full
     // height 'projectile' that is displayed over the top of the icon itself. ie the Banshee scream or Phoenix fire.
     txa
     and #$01
@@ -282,7 +282,7 @@ add_sprite_set_to_graphics:
     and #%0000_0111
     cmp #%0000_0110 // The Banshee and Phoenix icon offsets are the only icons with bits 2 and 3 set and bit 0 unset
     bne !add_weapon+
-    // Add special full height transformation frames for Banshee and Phoneix icons.
+    // Add special full height transformation frames for Banshee and Phoenix icons.
     lda #$00
     sta param__icon_sprite_curr_frame
     jmp add_sprite_to_graphics
@@ -294,8 +294,8 @@ add_sprite_set_to_graphics:
     //
     // Icon frames.
 !add_icons:
-    // Copies icon frames: $00,$01,$02,$03,$04,$05,$06,$07,$08,$09,$0a,$0b,$0c,$0d,$0e,$0f,$10,$00+$80,$01+$80,
-    // $02+$80, $03+$83,$0d+$80,$0e+$80,$0f+$80 (80 inverts frame).
+    // Copies icon frames: $00,$01,$02,$03,$04,$05,$06,$07,$08,$09,$0A,$0B,$0C,$0D,$0E,$0F,$10,$00+$80,$01+$80,
+    // $02+$80,$03+$80,$0D+$80,$0E+$80,$0F+$80 (80 inverts frame).
     lda #$00
     sta param__icon_sprite_curr_frame
     //
@@ -348,7 +348,7 @@ add_sprite_set_to_graphics:
     sta param__icon_sprite_curr_frame
     //
 !next_block:
-    // Incremement graphics pointer to point to next sprite memory location ready for storing the next frame.
+    // Increment graphics pointer to point to next sprite memory location ready for storing the next frame.
     lda private.ptr__sprite_mem_lo
     clc
     adc #BYTES_PER_SPRITE
@@ -359,19 +359,19 @@ add_sprite_set_to_graphics:
     bcs !frame_loop-
 
 // 8C6D
-// Copies a sprite frame in to graphics memory.
+// Copies a sprite frame into graphics memory.
 // So super quick introduction here for sprites. The C64 allows up to 8 sprites to be displayed on the screen at a time.
 // The sprites use shape data stored in the graphics memory visible to the VIC-II. See `GRPMEM` in io.asm. 8 single
 // byte pointers in the last 8 bytes of screen memory are used to point to a block within the graphical memory. This
 // block contains the shape data for that specific sprite. A block is a 64 byte contiguous block of memory starting
 // at the graphics memory start address. Since we can access up to FF blocks per sprite pointer, we can therefore
 // have up to FF blocks of sprite shape data per sprite. This is however limited by memory in real life.
-// Anyway, so the way C64 works is we load a bunch of shape data in to graphics memory (eg sevral sprite shapes for
+// Anyway, so the way C64 works is we load a bunch of shape data into graphics memory (eg several sprite shapes for
 // different animation frames in each movement direction) and we can swap what is drawn on the screen by updating
 // the sprite pointer.
 // Requires:
 // - `FREEZP+2,+3`: Contains the low byte and high byte of the graphic memory address to copy the frame too.
-// - `param__icon_sprite_curr_frame`: Frame to copy in to graphic memory. Will be +$80 to mirror the frame.
+// - `param__icon_sprite_curr_frame`: Frame to copy into graphic memory. Will be +$80 to mirror the frame.
 // - `param__is_copy_icon_sprites`: Set TRUE to copy icon sprite shape data. Set FALSE to read the type of sprite from
 //   the X register (see below).
 // - X Register (only used if `param__is_copy_icon_sprites` is not set):
@@ -403,11 +403,11 @@ add_sprite_to_graphics:
     cpx #$02 // 0=light icon frames, 1=dark icon frames, 2=light weapon/projectiles, 3=dark weapon/projectiles
     bcc !copy_icon+
     //
-    // Copy sprites used for weapon/projectiles (eg bullets, clubs, sords, screams, fire etc).
+    // Copy sprites used for weapon/projectiles (eg bullets, clubs, swords, screams, fire etc).
     txa
     and #$01
     tay // Convert X=02 to Y=00 or X=03 to Y=01
-    // Check if piece is Banshee or Phoenix. Thiese pieces have special non-directional attacks.
+    // Check if piece is Banshee or Phoenix. These pieces have special non-directional attacks.
     lda param__icon_offset_list,y
     and #%0000_0111
     cmp #%0000_0110 // The Banshee and Phoenix icon offsets are the only icons with bits 2 and 3 set and bit 0 unset
@@ -424,17 +424,17 @@ add_sprite_to_graphics:
     bpl !not_mirrored+ // +$80 to invert weapon/projectile frame
     // Mirror 8 bits. eg 10001110 becomes 01110001. 01111000 becomes 00011110 etc.
     // This is achieved by rolling the original value 8 times. Each time we first roll right which shifts the first
-    // bit in to the carry flag and shifts the ramining bits to the right by one position. We then roll the accumulator
-    // left. This moves all the bits in the accumular left and the adds the carry flag value to the right most bit.
+    // bit into the carry flag and shifts the remaining bits to the right by one position. We then roll the accumulator
+    // left. This moves all the bits in the accumulator left and then adds the carry flag value to the right most bit.
     // This loop is used to horizontally invert a single color sprite.
     lda #$08
-    sta private.data__temp_storage
+    sta private.temp__storage
     lda (FREEZP),y
-    sta private.data__temp_storage+1
+    sta private.temp__storage+1
 !mirror_bit_loop:
-    ror private.data__temp_storage+1
+    ror private.temp__storage+1
     rol
-    dec private.data__temp_storage
+    dec private.temp__storage
     bne !mirror_bit_loop-
     beq !next+
 !not_mirrored:
@@ -464,7 +464,7 @@ add_sprite_to_graphics:
     // Mirror a multicolor sprite - used for when sprite is moving in the opposite direction.
 !mirrored_copy:
     lda #$0A
-    sta private.data__temp_storage
+    sta private.temp__storage
     // Sprites are 24x21 bits in size with 2 bits used for each color pair. Each sprite row is therefore represented by
     // 3 bytes. To mirror the sprite, we need to shift each 2 byte pair 12 times with the bits rotated out of each byte
     // added to the next byte in the 3 byte pair. We need to repeat this then for each row.
@@ -473,16 +473,16 @@ add_sprite_to_graphics:
     adc #$02
     tay
     lda (FREEZP),y
-    sta private.data__temp_storage+3
+    sta private.temp__storage+3
     dey
     lda (FREEZP),y
-    sta private.data__temp_storage+2
+    sta private.temp__storage+2
     dey
     lda (FREEZP),y
-    sta private.data__temp_storage+1
+    sta private.temp__storage+1
     lda #$00
-    sta private.data__temp_storage+4
-    sta private.data__temp_storage+5
+    sta private.temp__storage+4
+    sta private.temp__storage+5
 !loop:
     // swap the last two bits of the 3 bytes
     jsr private.mirror_bits
@@ -495,19 +495,19 @@ add_sprite_to_graphics:
     beq !next+
     pla
     eor #%1100_0000
-    jmp !next++
+    jmp !next_bits+
 !next:
     pla
-!next:
-    dec private.data__temp_storage
+!next_bits:
+    dec private.temp__storage
     bne !loop-
-    // Store the rotated bytes and repeat for the remaning rows.
+    // Store the rotated bytes and repeat for the remaining rows.
     sta (FREEZP+2),y
     iny
-    lda private.data__temp_storage+4
+    lda private.temp__storage+4
     sta (FREEZP+2),y
     iny
-    lda private.data__temp_storage+5
+    lda private.temp__storage+5
     sta (FREEZP+2),y
     iny
     cpy param__sprite_source_len
@@ -551,7 +551,7 @@ wait_for_key_or_task_completion:
     sta flag__cancel_interrupt_state
 !loop:
     jsr check_option_keypress
-    jsr check_stop_keypess
+    jsr check_stop_keypress
     lda flag__cancel_interrupt_state
     beq !loop-
     jmp stop_sound
@@ -636,7 +636,7 @@ clear_screen:
 //   - 01-F9: Play a note (of given note value)
 //   - FB: Set delay - next number in pattern is the delay time.
 //   - FC: Set early filter gate release (release gate but continue delay).
-//   - FD: Set introduction sub-state (synchs state with certain points in the music).
+//   - FD: Set introduction sub-state (syncs state with certain points in the music).
 //   - FE: End pattern - move to next pattern in the pattern list.
 //   - FF: End music.
 // - See `initialize_music` for further details of how music and patterns are stored.
@@ -650,17 +650,17 @@ play_music:
     asl
     tay
     lda ptr__voice_play_fn_list,y
-    sta prt__voice_note_fn
+    sta ptr__voice_note_fn
     lda ptr__voice_play_fn_list+1,y
-    sta prt__voice_note_fn+1
+    sta ptr__voice_note_fn+1
     lda ptr__voice_ctl_addr_list,y
     sta FREEZP+2
     lda ptr__voice_ctl_addr_list+1,y
     sta FREEZP+3
     lda private.ptr__voice_pattern_fn_list,y
-    sta private.prt__voice_pattern_data
+    sta private.ptr__voice_pattern_data
     lda private.ptr__voice_pattern_fn_list+1,y
-    sta private.prt__voice_pattern_data+1
+    sta private.ptr__voice_pattern_data+1
     lda private.cnt__voice_note_delay_list,x
     beq !get_next_note+
     // Wait for note to finish playing and release the note just before delay expires.
@@ -684,7 +684,7 @@ play_music:
 // Read note from current music loop and increment the note pointer.
 get_note:
     ldy #$00
-    jmp (prt__voice_note_fn)
+    jmp (ptr__voice_note_fn)
 
 // AD1E
 // Initialize music and configure voices.
@@ -701,7 +701,7 @@ get_note:
 // - A final FF command tells the music loop that there are no more patterns.
 // - Super neat and efficient as repeated beats only need to be stored once. NICE!
 // - Note that this method handles both the intro and outro music. Both icons start with the same patterns and end with
-//   the same terminating patterns. The otro just skips all the patterns in the middle. Kind of cheeky.
+//   the same terminating patterns. The outro just skips all the patterns in the middle. Kind of cheeky.
 initialize_music:
     // Full volume.
     lda #%0000_1111
@@ -781,20 +781,20 @@ initialize_music:
         sta flag__game_loop_state
         // Stop introduction from being played again on next new game.
         lda #FLAG_DISABLE
-        sta intro.flag__is_enabed
+        sta intro.flag__is_enabled
         sta flag__is_complete
         rts
 
     // 8D33
-    // Roll bits from 3 bytes. Used by `add_sprite_to_graphics` to mirror a multi-colored sprite. See
+    // Roll bits from 3 bytes. Used by `add_sprite_to_graphics` to mirror a multicolored sprite. See
     // `add_sprite_to_graphics` for further info.
     mirror_bits:
-        rol data__temp_storage+3
-        rol data__temp_storage+2
-        rol data__temp_storage+1
+        rol temp__storage+3
+        rol temp__storage+2
+        rol temp__storage+1
         ror
-        ror data__temp_storage+4
-        ror data__temp_storage+5
+        ror temp__storage+4
+        ror temp__storage+5
         rts
 
     // AC5B
@@ -815,7 +815,7 @@ initialize_music:
         jsr get_pattern
         jmp get_next_pattern_command
     !next:
-        cmp #SOUND_CMD_NEXT_STATE // Set next into animation state
+        cmp #SOUND_CMD_NEXT_STATE // Set next intro animation state
         beq !set_state+
         cmp #SOUND_CMD_SET_DELAY // Set delay
         beq !set_delay+
@@ -823,8 +823,8 @@ initialize_music:
         beq !clear_note+
         cmp #SOUND_CMD_RELEASE_NOTE // Release note
         beq !release_note+
-        // Play note - sets gate filter, loads the command in to voice hi frequency control, reads the next command and
-        // then loads that in to the voice lo frequency control.
+        // Play note - sets gate filter, loads the command into voice hi frequency control, reads the next command and
+        // then loads that into the voice lo frequency control.
         pha
         ldy #$04
         lda data__voice_control_list,x
@@ -855,7 +855,7 @@ initialize_music:
         jmp !return+
     !set_delay:
         jsr get_note
-        sta data__voice_note_delay,x
+        sta data__voice_note_delay_list,x
         jmp get_next_pattern_command
     !release_note:
         ldy #$04
@@ -867,7 +867,7 @@ initialize_music:
         lda data__voice_control_list,x // Set default note control value for voice
         sta (FREEZP+2),y
     !return:
-        lda data__voice_note_delay,x
+        lda data__voice_note_delay_list,x
         sta cnt__voice_note_delay_list,x
         rts
 
@@ -903,7 +903,7 @@ initialize_music:
     // Read a pattern for the current music loop and increment the pattern pointer.
     get_pattern:
         ldy #$00
-        jmp (prt__voice_pattern_data)
+        jmp (ptr__voice_pattern_data)
 
     // ACDF
     // Get pattern for voice 1 and increment pattern pointer.
@@ -1004,7 +1004,7 @@ data__color_mem_offset: .byte >(COLRAM-SCNMEM)
     // Music is played by playing notes within the pattern referenced by `init_pattern_list_ptr` for each voice.
     // When the voice pattern finishes, the play routine will look at the intro or outro pattern list pointers
     // (`intro_pattern_ptr` or `outro_pattern_ptr`) depending on the track being played and will select the next
-    // patten to play. This continues until a termination command is read.
+    // pattern to play. This continues until a termination command is read.
     // Note that the same pattern may be played multiple times during the piece.
     //
     // Pointers for intro music pattern list for each voice.
@@ -1012,7 +1012,7 @@ data__color_mem_offset: .byte >(COLRAM-SCNMEM)
         .word ptr__intro_voice1_pattern_list, ptr__intro_voice2_pattern_list, ptr__intro_voice3_pattern_list
     //
     // Initial patterns for both intro and outro music.
-    // After this pattern is played, the music will continue to play the intro or outro patters as required.
+    // After this pattern is played, the music will continue to play the intro or outro patterns as required.
     ptr__common_voice_init_pattern_list:
         .word resources.snd__music_1, resources.snd__music_2, resources.snd__music_3
     //
@@ -1020,7 +1020,7 @@ data__color_mem_offset: .byte >(COLRAM-SCNMEM)
     ptr__outro_voice_init_pattern_list:
         .word ptr__outro_voice1_pattern_list, ptr__outro_voice2_pattern_list, ptr__outro_voice3_pattern_list
 
-    // Music patternology.
+    // Music patterns.
     // Intro music voice 1 pattern list.
     ptr__intro_voice1_pattern_list:
         .word resources.snd__music_4, resources.snd__music_4, resources.snd__music_10, resources.snd__music_11
@@ -1051,17 +1051,17 @@ data__color_mem_offset: .byte >(COLRAM-SCNMEM)
 
     // 8B27
     // Source offset of the first frame of each icon sprite. An icon set comprises of multiple sprites (nominally 15)
-    // to provide animations for each direction and action. One icon, the Shape Shifter, comprises only 10 sprites
-    // though as it doesn't need an attack sprite set as it shape shifts in to the opposing icon when challenging.
+    // to provide animations for each direction and action. One icon, the Shapeshifter, comprises only 10 sprites
+    // though as it doesn't need an attack sprite set as it shape shifts into the opposing icon when challenging.
     ptr__icon_sprite_mem_offset_list:
         // UC, WZ, AR, GM, VK, DJ, PH, KN, BK, SR, MC, TL, SS
-        .fillword 13, resources.prt__sprites_icon+i*BYTES_PER_ICON_SPRITE*15
+        .fillword 13, resources.ptr__sprites_icon+i*BYTES_PER_ICON_SPRITE*15
         // DG
-        .fillword 1, resources.prt__sprites_icon+12*BYTES_PER_ICON_SPRITE*15+1*BYTES_PER_ICON_SPRITE*10
+        .fillword 1, resources.ptr__sprites_icon+12*BYTES_PER_ICON_SPRITE*15+1*BYTES_PER_ICON_SPRITE*10
         // BS, GB
-        .fillword 2, resources.prt__sprites_icon+(13+i)*BYTES_PER_ICON_SPRITE*15+1*BYTES_PER_ICON_SPRITE*10
+        .fillword 2, resources.ptr__sprites_icon+(13+i)*BYTES_PER_ICON_SPRITE*15+1*BYTES_PER_ICON_SPRITE*10
         // AE, FE, EE, WE
-        .fillword 4, resources.prt__sprites_elemental+i*BYTES_PER_ICON_SPRITE*15
+        .fillword 4, resources.ptr__sprites_elemental+i*BYTES_PER_ICON_SPRITE*15
 
     // 8BDA
     // Color of each elemental (air, fire, earth, water).
@@ -1083,7 +1083,7 @@ data__color_mem_offset: .byte >(COLRAM-SCNMEM)
 
     // AD6A
     // Initial voice sustain values.
-    data__voice_initial_sustain_value_list: .byte $a3, $82, $07
+    data__voice_initial_sustain_value_list: .byte $A3, $82, $07
 
     // AD6D
     // Initial voice control values.
@@ -1104,17 +1104,17 @@ data__color_mem_offset: .byte >(COLRAM-SCNMEM)
 .segment Data
 
 // BCC1
-// Temporary AI selection counter. The counte ris incremented when AI option is selected up to $02 before wrapping back
+// Temporary AI selection counter. The counter is incremented when AI option is selected up to $02 before wrapping back
 // to $00. Is 0 for none, 1 for computer plays light, 2 for computer plays dark.
 cnt__ai_selection: .byte $00
 
 // BCC3
-// Pre-game intro state ($80 = intro, $00 = in game, $ff = options).
+// Pre-game intro state ($80 = intro, $00 = in game, $FF = options).
 flag__game_loop_state: .byte $00
 
 // BCC5
 // The AI selection is used to generate a flag representing the side played by the AI.
-// Is positive ($55) for light, negative ($AA) for dark, ($00) for neither or ($ff) for both.
+// Is positive ($55) for light, negative ($AA) for dark, ($00) for neither or ($FF) for both.
 // Both is selected after a selection timeout.
 flag__ai_player_selection: .byte $00
 
@@ -1149,15 +1149,15 @@ param__icon_sprite_source_frame_list: .byte $00, $00, $00, $00
 
 // BD66
 // Routine pointer to retrieve a note for the current voice.
-prt__voice_note_fn: .word $0000
+ptr__voice_note_fn: .word $0000
 
 // BF08
 // Set to non zero to enable the voice for each player.
-flag__is_player_sound_enabled: .byte $00, $00
+flag__is_player_sound_enabled_list: .byte $00, $00
 
 // BF0B
 // Note delay time.
-data__voice_note_delay: .byte $00, $00, $00
+data__voice_note_delay_list: .byte $00, $00, $00
 
 // BF24
 // Frame offset of sprite icon set. Add #$80 to invert the frame on copy.
@@ -1185,11 +1185,11 @@ param__is_play_outro: .byte $00
 .namespace private {
     // BF08
     // Pointer to routine to read current pattern for current voice.
-    prt__voice_pattern_data: .word $0000
+    ptr__voice_pattern_data: .word $0000
 
     // BF1A
     // Temporary data storage area used for sprite manipulation.
-    data__temp_storage: .byte $00, $00, $00, $00, $00, $00
+    temp__storage: .byte $00, $00, $00, $00, $00, $00
 
     // BF23
     // Low byte of current sprite memory location pointer. Used to increment to next sprite block pointer location.

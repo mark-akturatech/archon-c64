@@ -1,6 +1,6 @@
 .filenamespace board_walk
 //---------------------------------------------------------------------------------------------------------------------
-// Code and assets used during the introduction to walk icons on to the board.
+// Code and assets used during the introduction to walk icons onto the board.
 //---------------------------------------------------------------------------------------------------------------------
 .segment Intro
 
@@ -24,19 +24,19 @@ entry:
     //
     lda #$00
     sta private.idx__icon_location // Default to first icon in the icon location list
-    sta SPMC0 // Set sprite second background colour to black
+    sta SPMC0 // Set sprite second background color to black
     sta YXPAND // Ensure all icons are not expanded in Y direction
     lda #%1000_0000
     sta XXPAND // Ensure icons 0-7 are not expanded in X direction
-    lda %0111_1111
+    lda #%0111_1111
     sta SPMC // Set multicolor mode for sprites 0-7
     //
     lda #BYTES_PER_ICON_SPRITE
     sta common.param__sprite_source_len
     // Adds icon types to the board one at a time. Each icon is added by animating it (flying or walking) to the
     // icon's square.
-    // The anitmation is performed using sprites that are loaded in to the first four sprite slots for each icon. After
-    // the animation is completed, the icon is drawn on to the square using character set dot data (6 characters).
+    // The animation is performed using sprites that are loaded into the first four sprite slots for each icon. After
+    // the animation is completed, the icon is drawn onto the square using character set dot data (6 characters).
     // The board current player indication (border color) is toggled as each side's icon is loaded.
 !icon_loop:
     jsr common.clear_sprites
@@ -49,7 +49,7 @@ entry:
     // Each icon is represented as 4 bytes in a table.
     // - Byte 1: Icon type
     // - Byte 2: Number of icons of the type (Only accepts 07, 02, and 01)
-    // - Byte 3: Intitial column (00 = A, 01 = B etc)
+    // - Byte 3: Initial column (00 = A, 01 = B etc)
     // - Byte 4: Row offset (00=1, 01=2 etc). The offset is mirrored if 2 icons (eg 02 = Row 3 and 7). If 7 icons,
     //   row offset is the start row and other icons are added one after the other below it.
     ldx private.idx__icon_location
@@ -86,7 +86,7 @@ entry:
     // Requires:
     // - `board.data__curr_board_col`: Destination column of piece.
     // - `board.data__curr_board_row`: Starting destination row of piece.
-    // - `common.param__icon_type_list`: Type of piece to animation in to destination square.
+    // - `common.param__icon_type_list`: Type of piece to animation into destination square.
     // - `data__num_icons`: Number of icons to add to board.
     // Notes:
     // - If number of icons is set to 2, the destination row of the second piece is automatically calculated to be
@@ -109,7 +109,7 @@ entry:
         jsr board.add_icon_to_matrix
         dec board.data__curr_board_row
         bne !add_icon-
-        lda #$01 // Looks like unsed code
+        lda #$01 // Looks like unused code
         .const SPRITE_HEIGHT=$10
         ldx #SPRITE_HEIGHT // Sets the vertical distance between each sprite (directly under each other)
         stx data__sprite_y_offset
@@ -132,9 +132,9 @@ entry:
         sbc board.data__curr_board_row
         sta board.data__curr_board_row // 2nd icon is will always be in the vertically mirrored row location
         jsr board.add_icon_to_matrix
-        // The code below allows us to to set the first icon in the 2 set icon group as either the first or the last
+        // The code below allows us to set the first icon in the 2 set icon group as either the first or the last
         // row that that the icon will be displayed. For example, we could set the starting row for the Unicorn at
-        // either row 6 or row 2 and the mirrored row will be correctly determed. However, the starting row is always
+        // either row 6 or row 2 and the mirrored row will be correctly determined. However, the starting row is always
         // stored as the higher row number (6 in the case of Unicorn) and therefore code isn't really needed. The
         // BCS will always fire.
         lda idx__board_row
@@ -156,7 +156,7 @@ entry:
         sta data__sprite_y_offset
         //
     !add_icon_sprites:
-        // Creates sprites for each icon and animates them walking/flying in to the board position.
+        // Creates sprites for each icon and animates them walking/flying into the board position.
         lda #$00 // Starting X position (left side of board)
         ldy #$04 // Starting X offset for alternative icons if displaying 7 icons (so they walk in staggered)
         ldx game.flag__is_light_turn
@@ -188,7 +188,7 @@ entry:
         dex
         bpl !loop-
     !next:
-        // Set the intial Y position of the first 7 sprites to 0. This will hide any sprites that we aren't currently
+        // Set the initial Y position of the first 7 sprites to 0. This will hide any sprites that we aren't currently
         // using as the first 7 sprites are configured to all point to the same sprite shape data.
         ldx #$06
     !loop:
@@ -209,7 +209,7 @@ entry:
         // Configure sprites.
         lda #%1111_1111 // Enable all sprites
         sta SPENA
-        lda #1000_0000 // Set sprite 7 expanded, all other normal (sprite 7 is used for magic square)
+        lda #%1000_0000 // Set sprite 7 expanded, all other normal (sprite 7 is used for magic square)
         sta XXPAND
         lda #%0111_1111 // Enable multicolor more on all sprites except 7
         sta SPMC
@@ -229,7 +229,7 @@ entry:
         dex
         bpl !loop-
         //
-        // Load sprites in to graphical memory. Add first 4 frames of the sprite icon set.
+        // Load sprites into graphical memory. Add first 4 frames of the sprite icon set.
         lda #FLAG_ENABLE
         sta common.param__is_copy_icon_sprites
         and game.flag__is_light_turn // Starting frame has +$80 if sprite should be horizontally mirrored (left facing)
@@ -260,7 +260,7 @@ entry:
         // Display icon type name and number of moves.
         jsr board.clear_text_area
         ldy common.param__icon_offset_list
-        lda board.ptr__icon_name_string_id_list,y
+        lda board.data__icon_name_string_id_list,y
         .const STRING_START_COL = 10
         ldx #STRING_START_COL
         jsr board.write_text
@@ -273,7 +273,7 @@ entry:
         lda board.ptr__player_sound_pattern_hi_list
         sta OLDTXT+1
         lda #FLAG_ENABLE
-        sta common.flag__is_player_sound_enabled // Enable icon movement sound on voice 1 only.
+        sta common.flag__is_player_sound_enabled_list // Enable icon movement sound on voice 1 only.
         //
         // The method will return if the background interrupt completes (ie piece has reached final location) or a
         // function key or Q is pressed.
@@ -289,7 +289,7 @@ entry:
         jmp common.complete_interrupt
     !next:
         jsr board.play_icon_sound
-        // Bit messy - has negative 1 as count is incremented before it is comppared with `data__num_icons_zero_offset`.
+        // Bit messy - has negative 1 as count is incremented before it is compared with `data__num_icons_zero_offset`.
         // Could have initialized to 0 and then compared against `data__num_icons` (not zero offset version). Oh well.
         lda #-($01)
         sta cnt__pieces_at_final_location
@@ -421,10 +421,10 @@ entry:
     data__num_icons: .byte $00
 
     // BD3A
-    // Index in to the icon location list for current icon being rendered on to the board.
+    // Index into the icon location list for current icon being rendered onto the board.
     idx__icon_location: .byte $00
 
-    // BD58
+    // BD0D
     // Sprite X direction adjustment. Is positive number for right direction, negative for left direction.
     data__sprite_x_addend: .byte $00
 
