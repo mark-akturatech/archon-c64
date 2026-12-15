@@ -37,6 +37,7 @@
   The additional colors can be enabled by writing a `$00` to addresses `$6599` and `$65D0`.
 - You can draw a game if the last two icons challenge and both kill each other in battle.
 - You can stalemate a game if both players have 2 or less icons and a challenge hasn't occurred within 12 rounds.
+  This only works in a game against the AI. The counter is started by the AI code, so two human players can't stalemate.
 - Address `$8AFF` contains each initial icon for light and dark players. The icons are ordered light row 1, light row 2, etc and then dark row 1, dark row 2. So is VALKYRIE, ARCHER, GOLEM, KNIGHT, UNICORN, KNIGHT etc.
 The addresses use the icon offset. You can change these without any consequence. Eg modify so you have unicorns instead of Knights or 5 Golems.
   The icon offsets are defined below:
@@ -95,6 +96,11 @@ The addresses use the icon offset. You can change these without any consequence.
   7. Heal:
 - The AI tries to occupy squares on the board based on a preference array stored at `$721F`. The higher the number, the more desirable the location. The table prefers occupation of the magic squares (caster squares have highest desirability) and then the middle area of the board. 
 - AI first calculates a defend score that is then adjusted by a challenge score. The play with the highest score is then selected. Adjusting `$6EBD` to a lower value will tune the AI to prefer defense over offense. A higher value will increase AI aggression.
+- If your spell caster isn't on a magic square, it is the first target that the AI looks at for the imprison, summon elemental and teleport spells. Keep it on a magic square.
+- The AI waits longer before each attack in battle if it has more pieces than you. It reacts faster if you are fighting for a magic square.
+- The AI only checks for barriers if it fires straight up, down, left or right. It doesn't check when firing diagonally, so you can hide behind a barrier.
+- The AI tries to dodge when you fire, except for the Phoenix which attacks instead.
+- The name of the spell cast by the AI is displayed for a slightly different time for each spell. The wait time isn't set, so it uses whatever was left over from displaying the text. A longer name is displayed for longer.
 
 ## Notes
 

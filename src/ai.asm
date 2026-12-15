@@ -2222,7 +2222,7 @@ select_challenge_move:
         lda board.data__piece_icon_offset_list,y
         eor game.data__ai_player_ctl
         // BUG: The original source is missing `and #%0000_1000` here, so this check for an AI piece is never true. The
-        // teleport will be rejected later if the square is occupied by an AI piece.
+        // teleport is then rejected, but the source square is still cleared and the teleported piece is lost.
         beq !return+
         ldy data__player_destination_col_list+1
         lda (CURLIN),y
