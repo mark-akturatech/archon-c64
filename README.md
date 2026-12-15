@@ -30,7 +30,6 @@ Additional documentation is provided in the following files:
 - [WORKINGS.md](docs/WORKINGS.md) for an overview of how the game works.
 - [CHEATS.md](docs/CHEATS.md) for cheats that can be used with the original game.
 - [BUGS.md](docs/BUGS.md) for bugs found in the original game.
-- [Mapping the C64](http://unusedino.de/ec64/technical/project64/mapping_c64.html) for extensive documentation on various C64 memory addresses and kernal functionality.
 
 ## Development Environment
 
