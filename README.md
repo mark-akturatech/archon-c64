@@ -43,9 +43,17 @@ Kick Assembler is just amazing. It is feature packed and bullet proof.
 
 Archon uses the SID chip to generate random numbers, so sound emulation must be enabled when running the game in an emulator. The AI will hang if the SID always returns the same number.
 
+## Source Version
+
+The disassembly was made from a **cracked** single-file release of Archon, not from the original disk. The original disk loads with its own (slow) track loader. The cracked version replaces this with a packed PRG and its own unpacker (see [Entry Point](#entry-point)).
+
+The snapshot used was taken after the crack's loader had finished unpacking and the game had finished moving its resources into place. Neither the loader nor the original track loader is part of this project. What remains is the game code itself as Free Fall Associates wrote it, which was the goal: the main interest was understanding the game logic, and the AI in particular.
+
+The crack left the text `MON$C` in memory at `$9FFB`, written over five bytes of the AI code. The AI still runs, but the number of tries isn't set before it picks a random move. 44 other copies of the game have the correct code there, so this source uses the correct code (see `ai.asm`). The rest of the code hasn't been compared with an uncracked copy.
+
 ## Entry Point
 
-The PRG file is compressed. Running it executes a small BASIC program (`1986 SYS2088`) that calls a loader. The loader moves the file to the top of memory, decompresses it to the final memory locations and then starts the game at `$6100`. [unp64](https://github.com/ricardoquesada/unp64) identifies the compressor as `Cobra`, a modified version of the MC-Cracken Compressor.
+The cracked PRG file is compressed. Running it executes a small BASIC program (`1986 SYS2088`) that calls a loader. The loader moves the file to the top of memory, decompresses it to the final memory locations and then starts the game at `$6100`. [unp64](https://github.com/ricardoquesada/unp64) identifies the compressor as `Cobra`, a modified version of the MC-Cracken Compressor.
 
 The loader is not included in the source code. The code starts at `$6100`, which is the `entry` label in `main.asm`. The code from `$6100` to `$612B` is only run once. It sets the default game options, moves resources out of the graphics memory area (4400-4800 and 5000-6000) as this area is used for the screen and sprites, and configures the graphics and interrupts. The main game loop starts at `$612C`.
 
