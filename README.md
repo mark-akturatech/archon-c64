@@ -47,6 +47,8 @@ Archon uses the SID chip to generate random numbers, so sound emulation must be 
 
 The disassembly was made from a **cracked** single-file release of Archon, not from the original disk. The original disk loads with its own (slow) track loader. The cracked version replaces this with a packed PRG and its own unpacker (see [Entry Point](#entry-point)).
 
+Thanks to Piergiorgio "Zibri" Zambrini for pointing this out. If you want to see how the original disk loads and how its copy protection works, read his write-up [A time travel to 1984](https://github.com/Zibri/A-Time-Travel-to-1984), in which he cracks the original disk.
+
 The snapshot used was taken after the crack's loader had finished unpacking and the game had finished moving its resources into place. Neither the loader nor the original track loader is part of this project. What remains is the game code itself as Free Fall Associates wrote it, which was the goal: the main interest was understanding the game logic, and the AI in particular.
 
 The crack left the text `MON$C` in memory at `$9FFB`, written over five bytes of the AI code. The AI still runs, but the number of tries isn't set before it picks a random move. 44 other copies of the game have the correct code there, so this source uses the correct code (see `ai.asm`). The rest of the code hasn't been compared with an uncracked copy.
