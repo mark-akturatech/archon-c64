@@ -31,6 +31,31 @@ Additional documentation is provided in the following files:
 - [CHEATS.md](docs/CHEATS.md) for cheats that can be used with the original game.
 - [BUGS.md](docs/BUGS.md) for bugs found in the original game.
 
+## Music and Sound
+
+[resources/archon.sid](resources/archon.sid) contains the music and sound effects, exported from the game's own sound player and data. It can be played with any SID player, such as VICE's `vsid`. [resources/archon.songlengths](resources/archon.songlengths) contains the length of each song.
+
+| Song | Sound |
+| --- | --- |
+| 1 | Title music |
+| 2 | Game over music |
+| 3, 4 | Light and dark strike hits its target |
+| 5, 6 | Light and dark turn starts, or weapon is ready to fire again in the arena |
+| 7 | Projectile fired |
+| 8 | Knight or Goblin attacks |
+| 9 | Phoenix attacks |
+| 10 | Banshee attacks |
+| 11 | Golem, Troll or Earth Elemental moves |
+| 12 | Valkyrie, Djinni, Shapeshifter, Banshee, Air or Fire Elemental moves |
+| 13 | Dragon or Water Elemental moves |
+| 14 | Basilisk moves |
+| 15 | Unicorn or Manticore moves |
+| 16 | Wizard, Archer, Knight, Sorceress or Goblin moves |
+| 17 | Phoenix moves |
+| 18 | Teleport |
+
+The movement sounds (11 to 17) loop for as long as the icon is moving.
+
 ## Development Environment
 
 Source code was replicated within Visual Studio Code using the [KickAss (C64)](https://marketplace.visualstudio.com/items?itemName=CaptainJiNX.kickass-c64&ssr=false#review-details) extension.
