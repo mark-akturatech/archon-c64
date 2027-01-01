@@ -1,5 +1,54 @@
 # Archon Interesting Discoveries
 
+## Developer Characteristics
+
+This section describes what the code shows about the way Archon was written. We can't know what the authors were thinking, so any reason given here is only a possibility.
+
+### One value, many jobs
+
+The same byte is often made to do several things. The best example is the player color. `$55` is light and `$AA` is dark. The value works as a flag, as `BPL` is light and `BMI` is dark. It is also valid character data, so writing it to the border characters changes the color of the board border to show whose turn it is. The AI uses it again to test if a piece is its own, with one `EOR` and one `AND` against the icon type.
+
+The check for a win works in a similar way. Each occupied magic square adds `$40` for light or `$80` for dark using `ORA`. If the result is `$C0` then both players are on the squares and nobody has won. No counting or comparing of players is needed.
+
+### Rules live in tables
+
+There is very little code for individual icons. Strength, speed, damage, weapon, number of moves, sprites and sounds are all lists with one entry for each type of icon. A second set of lists holds the state of each piece on the board, and one list converts a piece to its icon type. This is why so much of the game can be changed by editing a few bytes (see the tables below).
+
+The AI is built the same way. The value of each square, the routes around other pieces, and the distance to keep from each opponent are all tables.
+
+### Swap the routine, don't test the state
+
+The interrupt handler jumps through a pointer. The introduction, board and battle arena each have their own handler, and short animations replace the pointer with a small handler of their own. The main code then waits for a flag to say that the animation is done. The same pattern is used for the game states and the steps of the introduction.
+
+The introduction takes this one step further and is run by the music. A command in the music data moves the animation to the next step, so the pictures stay in time with the sound without any timing code.
+
+### The computer uses the same controls
+
+The AI doesn't have its own code to move or attack. It makes a choice and passes it to the code that handles the joystick. One effect is that the AI has to follow the same movement rules as a human player.
+
+### Store less, calculate the rest
+
+Only 54 of the 64 bytes in each sprite are stored, and there are no left facing sprites at all as they are mirrored when copied. A music pattern that is used many times is stored once. The outro music is just the first and last pattern of the intro music. Voice 3 isn't needed for music during the game, so it plays silent noise that is read as a random number.
+
+Temporary memory is shared as well. Addresses such as `$BF1A`, `$BF24` and `$BF30` are used for completely different things in different parts of the game.
+
+### Start clean
+
+Every game state starts from the same place. The stack is restored, the sound is turned off, and the screen, sprites and variables are all cleared. This means that the game can jump out of anything at any time, which is how `Q` can restart the game from nearly anywhere.
+
+### Coding habits
+
+- Most loops count down to zero and end with `BPL`, so the last item is handled first. In our source, around 80% of the loops that count with X or Y count down.
+- Flags are normally tested by sign (`BPL` and `BMI`) and not by comparing with a value.
+- The same question isn't always answered the same way. Some code tests if an icon is dark by comparing it with the first dark icon, and other code tests a single bit. This may be a sign that parts were written at different times or by different people, but it doesn't prove either.
+
+### Traces of the work
+
+- The phase counter has 8 steps but two of them are skipped by extra code. The colors for both are still in the table and still work (see [Game play](#game-play)). It looks like the game once had 8 phases.
+- There is a check for whether the AI should cast the exchange spell. It contains a single `RTS`.
+- The battle code calculates double the strength adjustment, and the adjustment plus one, and never uses either.
+- The interrupt address is set up in an odd way. Half of it is set by a tiny routine at the very end of the program (`$BC8B`), followed by two `NOP` instructions. The game state pointers are also copied to memory before they are used. Both would make it easy to hook in test code without moving anything else, but we don't know if that is why they are there.
+
 ## Intro
 
 - Press `Q` will jump straight to options settings (skips icon walk on).
