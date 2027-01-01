@@ -1,5 +1,7 @@
 # Archon
 
+![The board in the middle of a game. A water elemental has just been summoned and is flying in from the left.](resources/screenshots/water-elemental.png)
+
 ## Purpose
 
 This project is the result of reverse engineering the iconic Commodore 64 game **Archon (c) 1983** by Free Fall Associates.
@@ -30,6 +32,20 @@ Additional documentation is provided in the following files:
 - [WORKINGS.md](docs/WORKINGS.md) for an overview of how the game works.
 - [CHEATS.md](docs/CHEATS.md) for cheats that can be used with the original game.
 - [BUGS.md](docs/BUGS.md) for bugs found in the original game.
+
+## Screenshots
+
+Taken in VICE from the program this source builds, while the computer played both sides.
+
+![The title screen. Icons chase each other across the top, above the names of the authors.](resources/screenshots/title-screen.png)
+
+![The board before the first move, with the options for the number of players and who goes first.](resources/screenshots/board-and-options.png)
+
+![The Phoenix attacks by bursting into flames.](resources/screenshots/phoenix-attack.png)
+
+![A fight in the battle arena. The bars at the sides show how much strength each icon has left, and the barriers change color and come and go.](resources/screenshots/battle-arena.png)
+
+![The end of a game. The last dark icon is imprisoned, so the light side wins.](resources/screenshots/light-side-wins.png)
 
 ## Music and Sound
 
