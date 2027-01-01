@@ -51,6 +51,8 @@ Taken in VICE from the program this source builds, while the computer played bot
 
 [resources/archon.sid](resources/archon.sid) contains the music and sound effects, exported from the game's own sound player and data. It can be played with any SID player, such as VICE's `vsid`. [resources/archon.songlengths](resources/archon.songlengths) contains the length of each song.
 
+The music was written by Tommy V. Dunbar, who co-founded the band The Rubinoos. Paul Reiche III asked him for some "action" music. Dunbar wrote it on guitar and sent a cassette and the sheet music, which someone else then had to program. He tells the story, and plays his original recording, in [this interview](https://spelpappan.se/2014/01/ever-heard-the-original-recording-of-the-archon-theme/).
+
 | Song | Sound |
 | --- | --- |
 | 1 | Title music |
